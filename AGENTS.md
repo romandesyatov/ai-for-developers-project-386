@@ -42,3 +42,17 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 - `next-env.d.ts` and `tsconfig.tsbuildinfo` are generated — don't hand-edit them.
 - `.github/workflows/hexlet-check.yml` is Hexlet's test harness: never delete or edit it, and don't rename the repo. `.github/workflows/check.yml` is the project's own check.
 - UI copy is Russian and tests assert exact Russian strings (e.g. nav labels) — keep new copy consistent.
+
+## Agent skills
+
+### Issue tracker
+
+Issue и spec хранятся в GitHub Issues этого репозитория; для работы используется GitHub MCP (`github.*`), не `gh`. См. `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Пять канонических ролей: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. См. `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Репозиторий с одним контекстом: `GLOSSARY.md` в корне и `docs/adr/`. См. `docs/agents/domain.md`.
