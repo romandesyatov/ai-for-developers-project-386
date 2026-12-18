@@ -1,7 +1,7 @@
 # Календарь звонков
 
-
 [![hexlet-check](https://github.com/romandesyatov/ai-for-developers-project-386/actions/workflows/hexlet-check.yml/badge.svg)](https://github.com/romandesyatov/ai-for-developers-project-386/actions)
+[![check](https://github.com/romandesyatov/ai-for-developers-project-386/actions/workflows/check.yml/badge.svg)](https://github.com/romandesyatov/ai-for-developers-project-386/actions)
 
 Разработайте совместно с ИИ сервис для бронирования календаря
 
@@ -41,22 +41,49 @@
 - **Вне MVP:** уведомления и email, внешние интеграции и календари, оплата, регистрация и авторизация.
 - **Отложено:** отмена и перенос записи гостем, повторяющиеся правила доступности, несколько владельцев с отдельными календарями, миграции базы данных.
 
-## Стек
+## Структура проекта
 
-- Разное
+```
+apps/backend    API на Node.js + TypeScript + Fastify + SQLite (node:sqlite)
+apps/frontend   интерфейс на Next.js (App Router) + TypeScript
+```
+
+На текущем этапе каркас: бекенд отдаёт `GET /api/health`, фронтенд содержит стартовую страницу и страницы управления/записи с общей навигацией. Доменная логика (типы встреч, слоты, бронирование) реализуется следующими шагами.
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Версии зафиксированы: Node.js 26.12.1 (`.nvmrc`), npm 11.20.0 (`packageManager`), точные версии зависимостей в `package.json` и `package-lock.json`.
 
 ```bash
 git clone https://github.com/romandesyatov/ai-for-developers-project-386.git
 cd ai-for-developers-project-386
+npm install --global npm@11.20.0
+npm ci
 ```
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+npm run dev
+```
+
+- Фронтенд: http://localhost:3000
+- Бекенд: http://localhost:3001/api/health
+- Адрес API для фронтенда переопределяется переменной `NEXT_PUBLIC_API_URL`
+- Порт бекенда — `PORT` (по умолчанию `3001`), файл SQLite — `DATABASE_PATH` (по умолчанию `data/calendar.sqlite`)
+
+Отдельный запуск: `npm run dev --workspace=apps/backend` и `npm run dev --workspace=apps/frontend`.
+
+## Проверки
+
+```bash
+npm run lint       # ESLint + Prettier во всех пакетах
+npm run typecheck  # TypeScript во всех пакетах
+npm test           # Vitest во всех пакетах
+npm run check      # все проверки одной командой
+```
+
+`npm run check` — единая команда: она выполняется локально и в GitHub Actions (`.github/workflows/check.yml`) на каждый push. Workflow `hexlet-check.yml` используется Хекслетом и не изменяется.
 
 ---
 
