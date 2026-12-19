@@ -34,5 +34,6 @@ describe('HomePage', () => {
     const adminLink = screen.getByRole('link', { name: 'Управление расписанием' });
     expect(adminLink.getAttribute('href')).toBe('/admin');
     expect(adminLink.textContent).toContain('Создавайте типы встреч и слоты, следите за записями.');
+    expect(adminLink.textContent).toContain('Открыть управление');
   });
 });

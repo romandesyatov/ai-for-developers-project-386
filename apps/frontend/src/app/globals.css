@@ -1,3 +1,7 @@
+:root {
+  --accent-color: #0969da;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -42,13 +46,13 @@ main {
 
 .mode-card:hover,
 .mode-card:focus-visible {
-  border-color: #0969da;
+  border-color: var(--accent-color);
   box-shadow: 0 4px 12px rgb(9 105 218 / 15%);
 }
 
 .mode-card h2 {
   margin: 0;
-  color: #0969da;
+  color: var(--accent-color);
 }
 
 .mode-card p {
@@ -58,5 +62,5 @@ main {
 
 .mode-card__cta {
   font-weight: 600;
-  color: #0969da;
+  color: var(--accent-color);
 }
