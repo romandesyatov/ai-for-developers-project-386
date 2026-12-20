@@ -12,6 +12,17 @@ export interface CreateMeetingTypeInput {
   durationMinutes: number;
 }
 
+export interface Slot {
+  id: number;
+  meetingTypeId: number;
+  startUtc: string;
+}
+
+export interface CreateSlotInput {
+  meetingTypeId: number;
+  start: string;
+}
+
 export class ApiError extends Error {
   readonly code: string;
 
@@ -76,4 +87,18 @@ export const createMeetingType = async (input: CreateMeetingTypeInput): Promise<
   }
 
   return (await response.json()) as MeetingType;
+};
+
+export const createSlot = async (input: CreateSlotInput): Promise<Slot> => {
+  const response = await request('/api/slots', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as Slot;
 };

@@ -11,17 +11,20 @@ interface StoredMeetingType {
 const api = vi.hoisted(() => ({
   fetchMeetingTypes: vi.fn(),
   createMeetingType: vi.fn(),
+  createSlot: vi.fn(),
 }));
 
 vi.mock('../src/lib/api', () => ({
   fetchMeetingTypes: api.fetchMeetingTypes,
   createMeetingType: api.createMeetingType,
+  createSlot: api.createSlot,
 }));
 
 describe('AdminPage', () => {
   beforeEach(() => {
     api.fetchMeetingTypes.mockReset();
     api.createMeetingType.mockReset();
+    api.createSlot.mockReset();
   });
 
   afterEach(() => {
@@ -89,5 +92,47 @@ describe('AdminPage', () => {
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(serverMessage);
     expect(screen.getAllByText(serverMessage)).toHaveLength(1);
+  });
+
+  it('creates a slot from a meeting type, date and time and confirms it', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 45 }]);
+    api.createSlot.mockResolvedValue({
+      id: 5,
+      meetingTypeId: 1,
+      startUtc: '2027-01-05T15:17:00.000Z',
+    });
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+
+    fireEvent.change(screen.getByLabelText('Тип встречи'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Дата'), { target: { value: '2027-01-05' } });
+    fireEvent.change(screen.getByLabelText('Время'), { target: { value: '10:17' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Создать слот' }));
+
+    await waitFor(() => {
+      expect(api.createSlot).toHaveBeenCalledWith({
+        meetingTypeId: 1,
+        start: '2027-01-05T10:17',
+      });
+    });
+    expect(await screen.findByText('Слот создан.')).toBeTruthy();
+  });
+
+  it('shows the validation error message returned when creating a slot', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 45 }]);
+    const serverMessage = 'Слот пересекается с существующим слотом';
+    api.createSlot.mockRejectedValue(new Error(serverMessage));
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+
+    fireEvent.change(screen.getByLabelText('Тип встречи'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Дата'), { target: { value: '2027-01-05' } });
+    fireEvent.change(screen.getByLabelText('Время'), { target: { value: '10:17' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Создать слот' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(serverMessage);
   });
 });

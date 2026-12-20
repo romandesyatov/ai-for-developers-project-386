@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMeetingType, fetchMeetingTypes, getApiUrl } from '../src/lib/api';
+import { createMeetingType, createSlot, fetchMeetingTypes, getApiUrl } from '../src/lib/api';
 
 const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
 
@@ -80,5 +80,50 @@ describe('meeting types API client', () => {
       code: 'INVALID_NAME',
       message: 'Название типа встречи не может быть пустым',
     });
+  });
+});
+
+describe('slots API client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('posts a new slot and returns the created one', async () => {
+    const created = { id: 3, meetingTypeId: 1, startUtc: '2027-01-05T15:17:00.000Z' };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => created,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createSlot({ meetingTypeId: 1, start: '2027-01-05T10:17' })).resolves.toEqual(
+      created,
+    );
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3001/api/slots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ meetingTypeId: 1, start: '2027-01-05T10:17' }),
+    });
+  });
+
+  it('surfaces code and message from a slot validation error', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      json: async () => ({
+        error: {
+          code: 'SLOT_OUTSIDE_WORKING_HOURS',
+          message: 'Слот должен полностью укладываться в рабочие часы владельца',
+        },
+      }),
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createSlot({ meetingTypeId: 1, start: '2027-01-05T17:50' })).rejects.toMatchObject(
+      {
+        code: 'SLOT_OUTSIDE_WORKING_HOURS',
+        message: 'Слот должен полностью укладываться в рабочие часы владельца',
+      },
+    );
   });
 });
