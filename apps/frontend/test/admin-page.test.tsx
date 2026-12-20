@@ -22,6 +22,8 @@ const api = vi.hoisted(() => ({
   fetchBookings: vi.fn(),
   createMeetingType: vi.fn(),
   createSlot: vi.fn(),
+  fetchSlots: vi.fn(),
+  deleteSlot: vi.fn(),
 }));
 
 vi.mock('../src/lib/api', () => ({
@@ -29,7 +31,16 @@ vi.mock('../src/lib/api', () => ({
   fetchBookings: api.fetchBookings,
   createMeetingType: api.createMeetingType,
   createSlot: api.createSlot,
+  fetchSlots: api.fetchSlots,
+  deleteSlot: api.deleteSlot,
 }));
+
+const formatLocalTime = (iso: string): string => {
+  const date = new Date(iso);
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+};
+
+const slotList = () => screen.getByRole('list', { name: 'Слоты дня' });
 
 describe('AdminPage', () => {
   beforeEach(() => {
@@ -37,11 +48,14 @@ describe('AdminPage', () => {
     api.fetchBookings.mockReset();
     api.createMeetingType.mockReset();
     api.createSlot.mockReset();
+    api.fetchSlots.mockReset();
+    api.deleteSlot.mockReset();
     api.fetchBookings.mockResolvedValue([]);
   });
 
   afterEach(() => {
     cleanup();
+    vi.useRealTimers();
   });
 
   it('shows the name and duration of each meeting type', async () => {
@@ -226,5 +240,127 @@ describe('AdminPage', () => {
     expect(items[0]?.textContent).toContain('Анна');
     expect(items[0]?.textContent).toContain('Консультация');
     expect(items[0]?.textContent).toContain('05.01.2027, 10:00');
+  });
+
+  it('shows all slots of the selected day, including booked ones with guest names', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 30 }]);
+    const freeStart = new Date(2027, 0, 5, 13, 0, 0).toISOString();
+    const bookedStart = new Date(2027, 0, 5, 14, 0, 0).toISOString();
+    api.fetchSlots.mockResolvedValue([
+      { id: 10, meetingTypeId: 1, startUtc: freeStart, booked: false, guestName: null },
+      { id: 11, meetingTypeId: 1, startUtc: bookedStart, booked: true, guestName: 'Иван' },
+    ]);
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+    fireEvent.change(screen.getByLabelText('День'), { target: { value: '2027-01-05' } });
+
+    await waitFor(() => {
+      expect(api.fetchSlots).toHaveBeenCalledWith('2027-01-05');
+    });
+    const items = within(slotList()).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain(formatLocalTime(freeStart));
+    expect(items[0]?.textContent).toContain('Консультация');
+    expect(items[1]?.textContent).toContain(formatLocalTime(bookedStart));
+    expect(items[1]?.textContent).toContain('Иван');
+    expect(within(items[1] as HTMLElement).queryByRole('button', { name: /Удалить/ })).toBeNull();
+    expect(within(items[0] as HTMLElement).getByRole('button', { name: /Удалить/ })).toBeTruthy();
+  });
+
+  it('marks booked, current and past slots when rendering the day', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 30 }]);
+    const pastStart = new Date(2027, 0, 5, 10, 0, 0).toISOString();
+    const currentStart = new Date(2027, 0, 5, 11, 45, 0).toISOString();
+    const bookedStart = new Date(2027, 0, 5, 14, 0, 0).toISOString();
+    const freeStart = new Date(2027, 0, 5, 15, 0, 0).toISOString();
+    api.fetchSlots.mockResolvedValue([
+      { id: 10, meetingTypeId: 1, startUtc: pastStart, booked: false, guestName: null },
+      { id: 11, meetingTypeId: 1, startUtc: currentStart, booked: false, guestName: null },
+      { id: 12, meetingTypeId: 1, startUtc: bookedStart, booked: true, guestName: 'Иван' },
+      { id: 13, meetingTypeId: 1, startUtc: freeStart, booked: false, guestName: null },
+    ]);
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+    fireEvent.change(screen.getByLabelText('День'), { target: { value: '2027-01-05' } });
+    await waitFor(() => {
+      expect(api.fetchSlots).toHaveBeenCalledWith('2027-01-05');
+    });
+
+    const items = within(slotList()).getAllByRole('listitem');
+    expect(items[0]?.className).toContain('slot--past');
+    expect(items[0]?.textContent).toContain('Прошедший');
+    expect(items[1]?.className).toContain('slot--current');
+    expect(items[1]?.textContent).toContain('Текущий');
+    expect(items[2]?.className).toContain('slot--booked');
+    expect(items[2]?.textContent).toContain('Занят');
+    expect(items[2]?.textContent).toContain('Иван');
+    expect(items[3]?.className).not.toContain('slot--past');
+    expect(items[3]?.className).not.toContain('slot--current');
+    expect(items[3]?.className).not.toContain('slot--booked');
+    expect(api.fetchSlots).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes a free slot and removes it from the day schedule', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 30 }]);
+    const firstStart = new Date(2027, 0, 5, 13, 0, 0).toISOString();
+    const secondStart = new Date(2027, 0, 5, 14, 0, 0).toISOString();
+    api.fetchSlots.mockResolvedValue([
+      { id: 10, meetingTypeId: 1, startUtc: firstStart, booked: false, guestName: null },
+      { id: 11, meetingTypeId: 1, startUtc: secondStart, booked: false, guestName: null },
+    ]);
+    api.deleteSlot.mockResolvedValue(undefined);
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+    fireEvent.change(screen.getByLabelText('День'), { target: { value: '2027-01-05' } });
+    await waitFor(() => {
+      expect(api.fetchSlots).toHaveBeenCalledWith('2027-01-05');
+    });
+
+    const firstItem = within(slotList()).getAllByRole('listitem')[0] as HTMLElement;
+    fireEvent.click(within(firstItem).getByRole('button', { name: /Удалить/ }));
+
+    await waitFor(() => {
+      expect(api.deleteSlot).toHaveBeenCalledWith(10);
+    });
+    await waitFor(() => {
+      const items = within(slotList()).getAllByRole('listitem');
+      expect(items).toHaveLength(1);
+      expect(items[0]?.textContent).toContain(formatLocalTime(secondStart));
+      expect(items[0]?.textContent).not.toContain(formatLocalTime(firstStart));
+    });
+  });
+
+  it('shows the API error and keeps the slot when deletion is rejected', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2027, 0, 5, 12, 0, 0));
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 30 }]);
+    const slotStart = new Date(2027, 0, 5, 13, 0, 0).toISOString();
+    api.fetchSlots.mockResolvedValue([
+      { id: 10, meetingTypeId: 1, startUtc: slotStart, booked: false, guestName: null },
+    ]);
+    api.deleteSlot.mockRejectedValue(new Error('Нельзя удалить занятый слот'));
+
+    render(<AdminPage />);
+    await screen.findByRole('listitem');
+    fireEvent.change(screen.getByLabelText('День'), { target: { value: '2027-01-05' } });
+    await waitFor(() => {
+      expect(api.fetchSlots).toHaveBeenCalledWith('2027-01-05');
+    });
+
+    const item = within(slotList()).getAllByRole('listitem')[0] as HTMLElement;
+    fireEvent.click(within(item).getByRole('button', { name: /Удалить/ }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe('Нельзя удалить занятый слот');
+    expect(within(slotList()).getAllByRole('listitem')).toHaveLength(1);
   });
 });
