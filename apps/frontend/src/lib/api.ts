@@ -121,6 +121,14 @@ export const createSlot = async (input: CreateSlotInput): Promise<Slot> => {
   return (await response.json()) as Slot;
 };
 
+export const deleteSlot = async (slotId: number): Promise<void> => {
+  const response = await request(`/api/slots/${slotId}`, { method: 'DELETE' });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+};
+
 export const fetchAvailableMeetingTypes = async (): Promise<MeetingType[]> => {
   const response = await request('/api/meeting-types?available=true');
 

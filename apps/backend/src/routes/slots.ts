@@ -317,4 +317,50 @@ export const registerSlotsRoutes = (
 
     return reply.code(201).send(created);
   });
+
+  app.delete('/api/slots/:id', async (request, reply) => {
+    const params = request.params as Record<string, unknown> | undefined;
+    const rawId = params?.id;
+
+    if (typeof rawId !== 'string' || !/^[1-9]\d*$/.test(rawId)) {
+      return reply.code(400).send({
+        error: {
+          code: 'INVALID_SLOT_ID',
+          message: 'Идентификатор слота должен быть положительным числом',
+        },
+      });
+    }
+
+    const slotId = Number(rawId);
+
+    db.exec('BEGIN IMMEDIATE');
+
+    try {
+      const slot = db.prepare('SELECT id FROM slots WHERE id = ?').get(slotId);
+
+      if (!slot) {
+        db.exec('ROLLBACK');
+        return reply.code(404).send({
+          error: { code: 'SLOT_NOT_FOUND', message: 'Слот не найден' },
+        });
+      }
+
+      const booking = db.prepare('SELECT id FROM bookings WHERE slot_id = ?').get(slotId);
+
+      if (booking) {
+        db.exec('ROLLBACK');
+        return reply.code(409).send({
+          error: { code: 'SLOT_BOOKED', message: 'Нельзя удалить занятый слот' },
+        });
+      }
+
+      db.prepare('DELETE FROM slots WHERE id = ?').run(slotId);
+      db.exec('COMMIT');
+    } catch (error) {
+      db.exec('ROLLBACK');
+      throw error;
+    }
+
+    return reply.code(204).send();
+  });
 };
