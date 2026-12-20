@@ -6,6 +6,7 @@ import {
   deleteMeetingType,
   deleteSlot,
   fetchAvailableMeetingTypes,
+  fetchBookings,
   fetchMeetingTypes,
   fetchSlots,
   getApiUrl,
@@ -256,6 +257,27 @@ describe('guest booking API client', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slotId: 5, guestName: 'Иван' }),
     });
+  });
+
+  it('loads all bookings for the owner overview', async () => {
+    const bookings = [
+      {
+        id: 9,
+        slotId: 5,
+        guestName: 'Иван',
+        meetingTypeId: 1,
+        meetingTypeName: 'Консультация',
+        startUtc: '2027-01-05T15:00:00.000Z',
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => bookings,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchBookings()).resolves.toEqual(bookings);
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3001/api/bookings');
   });
 
   it('surfaces the API message when the slot is already booked', async () => {
