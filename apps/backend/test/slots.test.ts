@@ -1,50 +1,29 @@
-import type { DatabaseSync } from 'node:sqlite';
-import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildApp } from '../src/app.js';
 import type { ScheduleConfig } from '../src/config.js';
-import { createDatabase } from '../src/db.js';
-
-const createMeetingType = async (app: FastifyInstance, name: string, durationMinutes: number) => {
-  const response = await app.inject({
-    method: 'POST',
-    url: '/api/meeting-types',
-    payload: { name, durationMinutes },
-  });
-  expect(response.statusCode).toBe(201);
-  return response.json() as { id: number };
-};
+import { createMeetingType, createTestApp, useFixedTime, type TestContext } from './helpers.js';
 
 describe('slots API', () => {
-  let app: FastifyInstance;
-  let db: DatabaseSync;
+  let context: TestContext;
 
   beforeEach(async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2027-01-05T13:00:00.000Z'));
-    db = createDatabase(':memory:');
-    app = await buildApp(db);
-    await app.ready();
+    useFixedTime('2027-01-05T13:00:00.000Z');
+    context = await createTestApp();
   });
 
   afterEach(async () => {
-    await app.close();
-    db.close();
+    await context.close();
     vi.useRealTimers();
   });
 
   const restartWithSchedule = async (schedule: ScheduleConfig) => {
-    await app.close();
-    db.close();
-    db = createDatabase(':memory:');
-    app = await buildApp(db, schedule);
-    await app.ready();
+    await context.close();
+    context = await createTestApp(schedule);
   };
 
   it('creates a slot at an arbitrary minute within working hours', async () => {
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T10:17' },
@@ -62,9 +41,9 @@ describe('slots API', () => {
     ['before the working day starts', '08:59', 'SLOT_OUTSIDE_WORKING_HOURS'],
     ['ending after the working day ends', '17:16', 'SLOT_OUTSIDE_WORKING_HOURS'],
   ])('rejects a slot %s with 400', async (_label, start, code) => {
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: `2027-01-05T${start}` },
@@ -80,14 +59,14 @@ describe('slots API', () => {
   });
 
   it('accepts slots starting at 09:00 and ending exactly at 18:00', async () => {
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const first = await app.inject({
+    const first = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T09:00' },
     });
-    const last = await app.inject({
+    const last = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T17:15' },
@@ -99,9 +78,9 @@ describe('slots API', () => {
 
   it('rejects a slot in the past with 400', async () => {
     vi.setSystemTime(new Date('2027-01-05T16:00:00.000Z'));
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T10:30' },
@@ -114,14 +93,14 @@ describe('slots API', () => {
   });
 
   it('accepts a slot on the 14th day and rejects a slot beyond the horizon', async () => {
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const lastDay = await app.inject({
+    const lastDay = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-18T09:00' },
     });
-    const beyond = await app.inject({
+    const beyond = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-19T09:00' },
@@ -139,14 +118,14 @@ describe('slots API', () => {
 
   it('calculates calendar day boundaries in the owner timezone', async () => {
     vi.setSystemTime(new Date('2027-01-05T03:00:00.000Z'));
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
 
-    const ownerLastDay = await app.inject({
+    const ownerLastDay = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-17T09:00' },
     });
-    const nextDay = await app.inject({
+    const nextDay = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-18T09:00' },
@@ -163,16 +142,16 @@ describe('slots API', () => {
   });
 
   it('rejects a slot overlapping an existing slot of another meeting type', async () => {
-    const firstType = await createMeetingType(app, 'Консультация', 60);
-    const secondType = await createMeetingType(app, 'Короткий звонок', 30);
-    const existing = await app.inject({
+    const firstType = await createMeetingType(context.app, 'Консультация', 60);
+    const secondType = await createMeetingType(context.app, 'Короткий звонок', 30);
+    const existing = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: firstType.id, start: '2027-01-05T10:00' },
     });
     expect(existing.statusCode).toBe(201);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: secondType.id, start: '2027-01-05T10:45' },
@@ -188,20 +167,20 @@ describe('slots API', () => {
   });
 
   it('accepts slots that touch an existing slot without overlapping', async () => {
-    const meetingType = await createMeetingType(app, 'Консультация', 45);
-    const existing = await app.inject({
+    const meetingType = await createMeetingType(context.app, 'Консультация', 45);
+    const existing = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T10:00' },
     });
     expect(existing.statusCode).toBe(201);
 
-    const before = await app.inject({
+    const before = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T09:15' },
     });
-    const after = await app.inject({
+    const after = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T10:45' },
@@ -215,12 +194,12 @@ describe('slots API', () => {
     vi.setSystemTime(new Date('2027-03-13T12:00:00.000Z'));
     await restartWithSchedule({
       timezone: 'America/New_York',
-      workdayStart: '01:00',
-      workdayEnd: '04:00',
+      workingHoursStart: '01:00',
+      workingHoursEnd: '04:00',
     });
-    const meetingType = await createMeetingType(app, 'Консультация', 30);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 30);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-03-14T02:30' },
@@ -239,12 +218,12 @@ describe('slots API', () => {
     vi.setSystemTime(new Date('2027-11-06T12:00:00.000Z'));
     await restartWithSchedule({
       timezone: 'America/New_York',
-      workdayStart: '01:00',
-      workdayEnd: '03:00',
+      workingHoursStart: '01:00',
+      workingHoursEnd: '03:00',
     });
-    const meetingType = await createMeetingType(app, 'Консультация', 30);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 30);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-11-07T01:30' },
@@ -262,12 +241,12 @@ describe('slots API', () => {
     vi.setSystemTime(new Date('2027-11-07T06:15:00.000Z'));
     await restartWithSchedule({
       timezone: 'America/New_York',
-      workdayStart: '01:00',
-      workdayEnd: '03:00',
+      workingHoursStart: '01:00',
+      workingHoursEnd: '03:00',
     });
-    const meetingType = await createMeetingType(app, 'Консультация', 30);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 30);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-11-07T01:30' },
@@ -283,27 +262,27 @@ describe('slots API', () => {
     vi.setSystemTime(new Date('2027-01-05T06:00:00.000Z'));
     await restartWithSchedule({
       timezone: 'Europe/Berlin',
-      workdayStart: '08:00',
-      workdayEnd: '12:00',
+      workingHoursStart: '08:00',
+      workingHoursEnd: '12:00',
     });
-    const meetingType = await createMeetingType(app, 'Консультация', 60);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 60);
 
-    const accepted = await app.inject({
+    const accepted = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T08:15' },
     });
-    const tooEarly = await app.inject({
+    const tooEarly = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T07:59' },
     });
-    const tooLate = await app.inject({
+    const tooLate = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T11:15' },
     });
-    const exactEnd = await app.inject({
+    const exactEnd = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start: '2027-01-05T11:00' },
@@ -337,9 +316,9 @@ describe('slots API', () => {
     ['2027-02-30T10:00', 'INVALID_START'],
     ['2027-01-05T24:00', 'INVALID_START'],
   ])('rejects malformed start %s with 400', async (start, code) => {
-    const meetingType = await createMeetingType(app, 'Консультация', 30);
+    const meetingType = await createMeetingType(context.app, 'Консультация', 30);
 
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: meetingType.id, start },
@@ -355,12 +334,12 @@ describe('slots API', () => {
   });
 
   it('rejects a missing meeting type with 400 and an unknown one with 404', async () => {
-    const missing = await app.inject({
+    const missing = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { start: '2027-01-05T10:00' },
     });
-    const unknown = await app.inject({
+    const unknown = await context.app.inject({
       method: 'POST',
       url: '/api/slots',
       payload: { meetingTypeId: 999, start: '2027-01-05T10:00' },

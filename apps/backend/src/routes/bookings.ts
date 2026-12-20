@@ -1,6 +1,8 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { DateTime } from 'luxon';
+import { errorBody, invalid, parseBodyObject, type ParseResult } from '../http.js';
+import { toUtcIso } from '../time.js';
 
 interface SlotRow {
   id: number;
@@ -36,24 +38,14 @@ interface BookingInput {
   guestName: string;
 }
 
-interface ApiError {
-  code: string;
-  message: string;
-}
+const parseInput = (body: unknown): ParseResult<BookingInput> => {
+  const object = parseBodyObject(body);
 
-type ParseResult = { ok: true; value: BookingInput } | { ok: false; error: ApiError };
-
-const invalid = (code: string, message: string): ParseResult => ({
-  ok: false,
-  error: { code, message },
-});
-
-const parseInput = (body: unknown): ParseResult => {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return invalid('INVALID_BODY', 'Тело запроса должно быть объектом');
+  if (!object.ok) {
+    return object;
   }
 
-  const { slotId, guestName } = body as Record<string, unknown>;
+  const { slotId, guestName } = object.value;
 
   if (typeof slotId !== 'number' || !Number.isInteger(slotId) || slotId <= 0) {
     return invalid('INVALID_SLOT_ID', 'Слот должен быть указан');
@@ -108,7 +100,7 @@ export const registerBookingsRoutes = (app: FastifyInstance, db: DatabaseSync): 
     const parsed = parseInput(request.body);
 
     if (!parsed.ok) {
-      return reply.code(400).send({ error: parsed.error });
+      return reply.code(400).send(errorBody(parsed.error.code, parsed.error.message));
     }
 
     const { slotId, guestName } = parsed.value;
@@ -117,18 +109,14 @@ export const registerBookingsRoutes = (app: FastifyInstance, db: DatabaseSync): 
       .get(slotId) as unknown as SlotRow | undefined;
 
     if (!slot) {
-      return reply.code(404).send({
-        error: { code: 'SLOT_NOT_FOUND', message: 'Слот не найден' },
-      });
+      return reply.code(404).send(errorBody('SLOT_NOT_FOUND', 'Слот не найден'));
     }
 
     if (Date.parse(slot.start_utc) <= Date.now()) {
-      return reply.code(400).send({
-        error: { code: 'SLOT_IN_PAST', message: 'Нельзя записаться на прошедший слот' },
-      });
+      return reply.code(400).send(errorBody('SLOT_IN_PAST', 'Нельзя записаться на прошедший слот'));
     }
 
-    const createdAt = DateTime.utc().toISO() ?? new Date().toISOString();
+    const createdAt = toUtcIso(DateTime.utc());
     let bookingId: number;
 
     db.exec('BEGIN IMMEDIATE');
@@ -143,9 +131,7 @@ export const registerBookingsRoutes = (app: FastifyInstance, db: DatabaseSync): 
       db.exec('ROLLBACK');
 
       if (isUniqueSlotError(error)) {
-        return reply.code(409).send({
-          error: { code: 'SLOT_ALREADY_BOOKED', message: 'Слот уже занят' },
-        });
+        return reply.code(409).send(errorBody('SLOT_ALREADY_BOOKED', 'Слот уже занят'));
       }
 
       throw error;

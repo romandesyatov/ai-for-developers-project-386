@@ -1,4 +1,5 @@
-import { DEFAULT_API_URL, getRuntimeApiUrl, normalizeApiUrl } from './runtime-config';
+import 'server-only';
+import { getApiUrl } from './api-url';
 
 const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запрос';
 
@@ -13,14 +14,20 @@ export interface CreateMeetingTypeInput {
   durationMinutes: number;
 }
 
-export interface Slot {
+export interface SlotListItem {
   id: number;
   meetingTypeId: number;
   meetingTypeName: string;
   durationMinutes: number;
   startUtc: string;
-  booked?: boolean;
-  guestName?: string | null;
+  booked: boolean;
+  guestName: string | null;
+}
+
+export interface CreatedSlot {
+  id: number;
+  meetingTypeId: number;
+  startUtc: string;
 }
 
 export interface CreateSlotInput {
@@ -60,14 +67,6 @@ export class ApiError extends Error {
   }
 }
 
-export const getApiUrl = (path = ''): string => {
-  const configured = getRuntimeApiUrl() ?? normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
-  const baseUrl = (configured ?? DEFAULT_API_URL).replace(/\/+$/, '');
-  const suffix = path.replace(/^\/+/, '');
-
-  return suffix === '' ? baseUrl : `${baseUrl}/${suffix}`;
-};
-
 const toApiError = async (response: Response): Promise<ApiError> => {
   try {
     const payload = (await response.json()) as {
@@ -87,72 +86,60 @@ const toApiError = async (response: Response): Promise<ApiError> => {
 
 const request = async (path: string, init?: RequestInit): Promise<Response> => {
   try {
-    return init ? await fetch(getApiUrl(path), init) : await fetch(getApiUrl(path));
+    return await fetch(getApiUrl(path), { ...init, cache: 'no-store' });
   } catch {
     throw new ApiError('NETWORK_ERROR', 'Не удалось связаться с сервером');
   }
 };
 
-export const fetchMeetingTypes = async (): Promise<MeetingType[]> => {
-  const response = await request('/api/meeting-types');
-
+const expectOk = async (response: Response): Promise<Response> => {
   if (!response.ok) {
     throw await toApiError(response);
   }
+
+  return response;
+};
+
+export const fetchMeetingTypes = async (): Promise<MeetingType[]> => {
+  const response = await expectOk(await request('/api/meeting-types'));
 
   return (await response.json()) as MeetingType[];
 };
 
 export const createMeetingType = async (input: CreateMeetingTypeInput): Promise<MeetingType> => {
-  const response = await request('/api/meeting-types', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  const response = await expectOk(
+    await request('/api/meeting-types', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  );
 
   return (await response.json()) as MeetingType;
 };
 
 export const deleteMeetingType = async (id: number): Promise<void> => {
-  const response = await request(`/api/meeting-types/${id}`, { method: 'DELETE' });
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  await expectOk(await request(`/api/meeting-types/${id}`, { method: 'DELETE' }));
 };
 
-export const createSlot = async (input: CreateSlotInput): Promise<Slot> => {
-  const response = await request('/api/slots', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
+export const createSlot = async (input: CreateSlotInput): Promise<CreatedSlot> => {
+  const response = await expectOk(
+    await request('/api/slots', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  );
 
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
-
-  return (await response.json()) as Slot;
+  return (await response.json()) as CreatedSlot;
 };
 
 export const deleteSlot = async (slotId: number): Promise<void> => {
-  const response = await request(`/api/slots/${slotId}`, { method: 'DELETE' });
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  await expectOk(await request(`/api/slots/${slotId}`, { method: 'DELETE' }));
 };
 
 export const fetchAvailableMeetingTypes = async (): Promise<MeetingType[]> => {
-  const response = await request('/api/meeting-types?available=true');
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  const response = await expectOk(await request('/api/meeting-types?available=true'));
 
   return (await response.json()) as MeetingType[];
 };
@@ -160,7 +147,7 @@ export const fetchAvailableMeetingTypes = async (): Promise<MeetingType[]> => {
 export const fetchSlots = async (
   date: string,
   options: FetchSlotsOptions = {},
-): Promise<Slot[]> => {
+): Promise<SlotListItem[]> => {
   const params = new URLSearchParams({ date });
 
   if (options.meetingTypeId !== undefined) {
@@ -171,35 +158,25 @@ export const fetchSlots = async (
     params.set('available', 'true');
   }
 
-  const response = await request(`/api/slots?${params.toString()}`);
+  const response = await expectOk(await request(`/api/slots?${params.toString()}`));
 
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
-
-  return (await response.json()) as Slot[];
+  return (await response.json()) as SlotListItem[];
 };
 
 export const fetchBookings = async (): Promise<BookingOverview[]> => {
-  const response = await request('/api/bookings');
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  const response = await expectOk(await request('/api/bookings'));
 
   return (await response.json()) as BookingOverview[];
 };
 
 export const createBooking = async (input: CreateBookingInput): Promise<Booking> => {
-  const response = await request('/api/bookings', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-  });
-
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+  const response = await expectOk(
+    await request('/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(input),
+    }),
+  );
 
   return (await response.json()) as Booking;
 };

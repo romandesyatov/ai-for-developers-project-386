@@ -2,6 +2,15 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { DateTime } from 'luxon';
 import type { ScheduleConfig } from '../config.js';
+import { errorBody, invalid, parseBodyObject, parseIdParam, type ParseResult } from '../http.js';
+import {
+  calendarDayNumber,
+  HORIZON_DAYS,
+  intervalsOverlap,
+  slotInterval,
+  toMinutesOfDay,
+  toUtcIso,
+} from '../time.js';
 
 interface MeetingTypeRow {
   id: number;
@@ -12,6 +21,14 @@ interface MeetingTypeRow {
 interface ExistingSlotRow {
   start_utc: string;
   duration_minutes: number;
+}
+
+interface SlotStartParts {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
 }
 
 interface SlotResponse {
@@ -41,14 +58,8 @@ interface SlotListResponse extends SlotResponse {
 interface SlotInput {
   meetingTypeId: number;
   start: string;
+  parts: SlotStartParts;
 }
-
-interface ApiError {
-  code: string;
-  message: string;
-}
-
-type ParseResult = { ok: true; value: SlotInput } | { ok: false; error: ApiError };
 
 const START_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -67,35 +78,42 @@ const parseOwnerDay = (value: unknown, timezone: string): DateTime | null => {
   return day.startOf('day');
 };
 
-const toMinutesOfDay = (value: string): number => {
-  const [hours = 0, minutes = 0] = value.split(':').map(Number);
-  return hours * 60 + minutes;
-};
+const parseSlotStart = (value: string): SlotStartParts | null => {
+  const match = START_PATTERN.exec(value);
 
-const calendarDayNumber = (date: DateTime): number =>
-  Date.UTC(date.year, date.month - 1, date.day) / 86_400_000;
-
-const invalid = (code: string, message: string): ParseResult => ({
-  ok: false,
-  error: { code, message },
-});
-
-const parseInput = (body: unknown): ParseResult => {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return invalid('INVALID_BODY', 'Тело запроса должно быть объектом');
+  if (!match) {
+    return null;
   }
 
-  const { meetingTypeId, start } = body as Record<string, unknown>;
+  return {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: Number(match[4]),
+    minute: Number(match[5]),
+  };
+};
+
+const parseInput = (body: unknown): ParseResult<SlotInput> => {
+  const object = parseBodyObject(body);
+
+  if (!object.ok) {
+    return object;
+  }
+
+  const { meetingTypeId, start } = object.value;
 
   if (typeof meetingTypeId !== 'number' || !Number.isInteger(meetingTypeId) || meetingTypeId <= 0) {
     return invalid('INVALID_MEETING_TYPE', 'Тип встречи должен быть указан');
   }
 
-  if (typeof start !== 'string' || !START_PATTERN.test(start)) {
+  const parts = typeof start === 'string' ? parseSlotStart(start) : null;
+
+  if (typeof start !== 'string' || parts === null) {
     return invalid('INVALID_START', 'Дата и время начала должны быть в формате ГГГГ-ММ-ДДTЧЧ:ММ');
   }
 
-  return { ok: true, value: { meetingTypeId, start } };
+  return { ok: true, value: { meetingTypeId, start, parts } };
 };
 
 export const registerSlotsRoutes = (
@@ -104,36 +122,34 @@ export const registerSlotsRoutes = (
   schedule: ScheduleConfig,
 ): void => {
   app.get('/api/slots', async (request, reply) => {
-    const query = request.query as Record<string, unknown> | undefined;
-    const dayStart = parseOwnerDay(query?.date, schedule.timezone);
+    const query = request.query as {
+      date?: unknown;
+      meetingTypeId?: unknown;
+      available?: string;
+    };
+    const dayStart = parseOwnerDay(query.date, schedule.timezone);
 
     if (!dayStart) {
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_DATE',
-          message: 'Дата должна быть в формате ГГГГ-ММ-ДД',
-        },
-      });
+      return reply
+        .code(400)
+        .send(errorBody('INVALID_DATE', 'Дата должна быть в формате ГГГГ-ММ-ДД'));
     }
 
     let meetingTypeId: number | undefined;
-    const rawMeetingTypeId = query?.meetingTypeId;
 
-    if (rawMeetingTypeId !== undefined) {
-      if (
-        typeof rawMeetingTypeId !== 'string' ||
-        !/^\d+$/.test(rawMeetingTypeId) ||
-        Number(rawMeetingTypeId) <= 0
-      ) {
-        return reply.code(400).send({
-          error: { code: 'INVALID_MEETING_TYPE', message: 'Тип встречи должен быть указан' },
-        });
+    if (query.meetingTypeId !== undefined) {
+      const parsedMeetingTypeId = parseIdParam(query.meetingTypeId);
+
+      if (parsedMeetingTypeId === null) {
+        return reply
+          .code(400)
+          .send(errorBody('INVALID_MEETING_TYPE', 'Тип встречи должен быть указан'));
       }
 
-      meetingTypeId = Number(rawMeetingTypeId);
+      meetingTypeId = parsedMeetingTypeId;
     }
 
-    const availableOnly = query?.available === 'true' || query?.available === '1';
+    const availableOnly = query.available === 'true' || query.available === '1';
     const dayEnd = dayStart.plus({ days: 1 });
     const rows = db
       .prepare(
@@ -145,10 +161,7 @@ export const registerSlotsRoutes = (
          WHERE s.start_utc >= ? AND s.start_utc < ?
          ORDER BY s.start_utc, s.id`,
       )
-      .all(
-        dayStart.toUTC().toISO() ?? '',
-        dayEnd.toUTC().toISO() ?? '',
-      ) as unknown as SlotListRow[];
+      .all(toUtcIso(dayStart), toUtcIso(dayEnd)) as unknown as SlotListRow[];
     const nowMs = Date.now();
     const slots: SlotListResponse[] = [];
 
@@ -182,57 +195,55 @@ export const registerSlotsRoutes = (
     const parsed = parseInput(request.body);
 
     if (!parsed.ok) {
-      return reply.code(400).send({ error: parsed.error });
+      return reply.code(400).send(errorBody(parsed.error.code, parsed.error.message));
     }
 
-    const { meetingTypeId, start } = parsed.value;
-    const requestedStart = START_PATTERN.exec(start);
+    const { meetingTypeId, start, parts } = parsed.value;
     const meetingType = db
       .prepare('SELECT id, duration_minutes, archived FROM meeting_types WHERE id = ?')
       .get(meetingTypeId) as unknown as MeetingTypeRow | undefined;
 
     if (!meetingType) {
-      return reply.code(404).send({
-        error: { code: 'MEETING_TYPE_NOT_FOUND', message: 'Тип встречи не найден' },
-      });
+      return reply.code(404).send(errorBody('MEETING_TYPE_NOT_FOUND', 'Тип встречи не найден'));
     }
 
     if (meetingType.archived !== 0) {
-      return reply.code(400).send({
-        error: {
-          code: 'MEETING_TYPE_ARCHIVED',
-          message: 'Тип встречи архивирован и недоступен для новых слотов',
-        },
-      });
+      return reply
+        .code(400)
+        .send(
+          errorBody(
+            'MEETING_TYPE_ARCHIVED',
+            'Тип встречи архивирован и недоступен для новых слотов',
+          ),
+        );
     }
 
     const localStart = DateTime.fromISO(start, { zone: schedule.timezone });
 
-    if (!localStart.isValid || requestedStart === null) {
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_START',
-          message: 'Дата и время начала должны быть в формате ГГГГ-ММ-ДДTЧЧ:ММ',
-        },
-      });
+    if (!localStart.isValid) {
+      return reply
+        .code(400)
+        .send(
+          errorBody('INVALID_START', 'Дата и время начала должны быть в формате ГГГГ-ММ-ДДTЧЧ:ММ'),
+        );
     }
 
-    const [requestedYear, requestedMonth, requestedDay, requestedHour, requestedMinute] =
-      requestedStart.slice(1).map(Number);
     const localTimeExists =
-      localStart.year === requestedYear &&
-      localStart.month === requestedMonth &&
-      localStart.day === requestedDay &&
-      localStart.hour === requestedHour &&
-      localStart.minute === requestedMinute;
+      localStart.year === parts.year &&
+      localStart.month === parts.month &&
+      localStart.day === parts.day &&
+      localStart.hour === parts.hour &&
+      localStart.minute === parts.minute;
 
     if (!localTimeExists) {
-      return reply.code(400).send({
-        error: {
-          code: 'SLOT_NON_EXISTENT_LOCAL_TIME',
-          message: 'Указанное местное время не существует из-за перехода на летнее время',
-        },
-      });
+      return reply
+        .code(400)
+        .send(
+          errorBody(
+            'SLOT_NON_EXISTENT_LOCAL_TIME',
+            'Указанное местное время не существует из-за перехода на летнее время',
+          ),
+        );
     }
 
     const possibleStarts = localStart.getPossibleOffsets();
@@ -240,56 +251,42 @@ export const registerSlotsRoutes = (
       (earliest, candidate) => (candidate.toMillis() < earliest.toMillis() ? candidate : earliest),
       localStart,
     );
-    const startUtc = slotStart.toUTC().toISO();
-
-    if (startUtc === null) {
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_START',
-          message: 'Дата и время начала должны быть в формате ГГГГ-ММ-ДДTЧЧ:ММ',
-        },
-      });
-    }
-
+    const startUtc = toUtcIso(slotStart);
     const now = DateTime.now().setZone(schedule.timezone);
 
     if (slotStart.toMillis() <= now.toMillis()) {
-      return reply.code(400).send({
-        error: { code: 'SLOT_IN_PAST', message: 'Нельзя создать слот в прошлом' },
-      });
+      return reply.code(400).send(errorBody('SLOT_IN_PAST', 'Нельзя создать слот в прошлом'));
     }
 
     const dayOffset = calendarDayNumber(slotStart) - calendarDayNumber(now);
 
-    if (dayOffset > 13) {
-      return reply.code(400).send({
-        error: {
-          code: 'SLOT_OUTSIDE_HORIZON',
-          message: 'Слот выходит за пределы 14-дневного горизонта',
-        },
-      });
+    if (dayOffset > HORIZON_DAYS - 1) {
+      return reply
+        .code(400)
+        .send(errorBody('SLOT_OUTSIDE_HORIZON', 'Слот выходит за пределы 14-дневного горизонта'));
     }
 
     const endInOwner = slotStart
       .plus({ minutes: meetingType.duration_minutes })
       .setZone(schedule.timezone);
-    const startsInsideWorkday =
-      toMinutesOfDay(schedule.workdayStart) <= slotStart.hour * 60 + slotStart.minute;
-    const endsInsideWorkday =
+    const startsInsideWorkingHours =
+      toMinutesOfDay(schedule.workingHoursStart) <= slotStart.hour * 60 + slotStart.minute;
+    const endsInsideWorkingHours =
       endInOwner.hasSame(slotStart, 'day') &&
-      endInOwner.hour * 60 + endInOwner.minute <= toMinutesOfDay(schedule.workdayEnd);
+      endInOwner.hour * 60 + endInOwner.minute <= toMinutesOfDay(schedule.workingHoursEnd);
 
-    if (!startsInsideWorkday || !endsInsideWorkday) {
-      return reply.code(400).send({
-        error: {
-          code: 'SLOT_OUTSIDE_WORKING_HOURS',
-          message: 'Слот должен полностью укладываться в рабочие часы владельца',
-        },
-      });
+    if (!startsInsideWorkingHours || !endsInsideWorkingHours) {
+      return reply
+        .code(400)
+        .send(
+          errorBody(
+            'SLOT_OUTSIDE_WORKING_HOURS',
+            'Слот должен полностью укладываться в рабочие часы владельца',
+          ),
+        );
     }
 
-    const startMs = slotStart.toMillis();
-    const endMs = startMs + meetingType.duration_minutes * 60_000;
+    const requestedInterval = slotInterval(startUtc, meetingType.duration_minutes);
     const existingSlots = db
       .prepare(
         `SELECT s.start_utc AS start_utc, mt.duration_minutes AS duration_minutes
@@ -297,19 +294,14 @@ export const registerSlotsRoutes = (
          JOIN meeting_types mt ON mt.id = s.type_id`,
       )
       .all() as unknown as ExistingSlotRow[];
-    const hasOverlap = existingSlots.some((slot) => {
-      const existingStartMs = Date.parse(slot.start_utc);
-      const existingEndMs = existingStartMs + slot.duration_minutes * 60_000;
-      return startMs < existingEndMs && endMs > existingStartMs;
-    });
+    const hasOverlap = existingSlots.some((slot) =>
+      intervalsOverlap(requestedInterval, slotInterval(slot.start_utc, slot.duration_minutes)),
+    );
 
     if (hasOverlap) {
-      return reply.code(400).send({
-        error: {
-          code: 'SLOT_OVERLAP',
-          message: 'Слот пересекается с существующим слотом',
-        },
-      });
+      return reply
+        .code(400)
+        .send(errorBody('SLOT_OVERLAP', 'Слот пересекается с существующим слотом'));
     }
 
     const result = db
@@ -325,20 +317,14 @@ export const registerSlotsRoutes = (
     return reply.code(201).send(created);
   });
 
-  app.delete('/api/slots/:id', async (request, reply) => {
-    const params = request.params as Record<string, unknown> | undefined;
-    const rawId = params?.id;
+  app.delete<{ Params: { id: string } }>('/api/slots/:id', async (request, reply) => {
+    const slotId = parseIdParam(request.params.id);
 
-    if (typeof rawId !== 'string' || !/^[1-9]\d*$/.test(rawId)) {
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_SLOT_ID',
-          message: 'Идентификатор слота должен быть положительным числом',
-        },
-      });
+    if (slotId === null) {
+      return reply
+        .code(400)
+        .send(errorBody('INVALID_SLOT_ID', 'Идентификатор слота должен быть положительным числом'));
     }
-
-    const slotId = Number(rawId);
 
     db.exec('BEGIN IMMEDIATE');
 
@@ -347,18 +333,14 @@ export const registerSlotsRoutes = (
 
       if (!slot) {
         db.exec('ROLLBACK');
-        return reply.code(404).send({
-          error: { code: 'SLOT_NOT_FOUND', message: 'Слот не найден' },
-        });
+        return reply.code(404).send(errorBody('SLOT_NOT_FOUND', 'Слот не найден'));
       }
 
       const booking = db.prepare('SELECT id FROM bookings WHERE slot_id = ?').get(slotId);
 
       if (booking) {
         db.exec('ROLLBACK');
-        return reply.code(409).send({
-          error: { code: 'SLOT_BOOKED', message: 'Нельзя удалить занятый слот' },
-        });
+        return reply.code(409).send(errorBody('SLOT_BOOKED', 'Нельзя удалить занятый слот'));
       }
 
       db.prepare('DELETE FROM slots WHERE id = ?').run(slotId);

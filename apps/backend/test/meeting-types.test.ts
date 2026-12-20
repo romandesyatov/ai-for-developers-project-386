@@ -1,33 +1,26 @@
-import type { DatabaseSync } from 'node:sqlite';
-import type { FastifyInstance } from 'fastify';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { buildApp } from '../src/app.js';
-import { createDatabase } from '../src/db.js';
+import { createTestApp, type TestContext } from './helpers.js';
 
 describe('meeting types API', () => {
-  let app: FastifyInstance;
-  let db: DatabaseSync;
+  let context: TestContext;
 
   beforeEach(async () => {
-    db = createDatabase(':memory:');
-    app = await buildApp(db);
-    await app.ready();
+    context = await createTestApp();
   });
 
   afterEach(async () => {
-    await app.close();
-    db.close();
+    await context.close();
   });
 
   it('returns an empty list when no meeting types exist', async () => {
-    const response = await app.inject({ method: 'GET', url: '/api/meeting-types' });
+    const response = await context.app.inject({ method: 'GET', url: '/api/meeting-types' });
 
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual([]);
   });
 
   it('creates a meeting type and lists it with name and duration', async () => {
-    const createResponse = await app.inject({
+    const createResponse = await context.app.inject({
       method: 'POST',
       url: '/api/meeting-types',
       payload: { name: 'Консультация', durationMinutes: 45 },
@@ -41,7 +34,7 @@ describe('meeting types API', () => {
       durationMinutes: 45,
     });
 
-    const listResponse = await app.inject({ method: 'GET', url: '/api/meeting-types' });
+    const listResponse = await context.app.inject({ method: 'GET', url: '/api/meeting-types' });
 
     expect(listResponse.statusCode).toBe(200);
     expect(listResponse.json()).toEqual([created]);
@@ -51,7 +44,7 @@ describe('meeting types API', () => {
     ['an empty name', { name: '', durationMinutes: 30 }],
     ['a whitespace-only name', { name: '   ', durationMinutes: 30 }],
   ])('rejects %s with 400 and does not add the type', async (_label, payload) => {
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/meeting-types',
       payload,
@@ -65,7 +58,7 @@ describe('meeting types API', () => {
       },
     });
 
-    const listResponse = await app.inject({ method: 'GET', url: '/api/meeting-types' });
+    const listResponse = await context.app.inject({ method: 'GET', url: '/api/meeting-types' });
     expect(listResponse.json()).toEqual([]);
   });
 
@@ -74,7 +67,7 @@ describe('meeting types API', () => {
     ['a negative value', -15],
     ['a fractional value', 15.5],
   ])('rejects %s duration with 400 and does not add the type', async (_label, durationMinutes) => {
-    const response = await app.inject({
+    const response = await context.app.inject({
       method: 'POST',
       url: '/api/meeting-types',
       payload: { name: 'Созвон', durationMinutes },
@@ -88,7 +81,7 @@ describe('meeting types API', () => {
       },
     });
 
-    const listResponse = await app.inject({ method: 'GET', url: '/api/meeting-types' });
+    const listResponse = await context.app.inject({ method: 'GET', url: '/api/meeting-types' });
     expect(listResponse.json()).toEqual([]);
   });
 });
