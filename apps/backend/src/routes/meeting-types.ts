@@ -2,11 +2,16 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
 import { DateTime } from 'luxon';
 import type { ScheduleConfig } from '../config.js';
+import { errorBody, invalid, parseBodyObject, parseIdParam, type ParseResult } from '../http.js';
+import { calendarDayNumber, HORIZON_DAYS } from '../time.js';
 
 interface MeetingTypeRow {
   id: number;
   name: string;
   duration_minutes: number;
+}
+
+interface AvailableMeetingTypeRow extends MeetingTypeRow {
   start_utc: string;
 }
 
@@ -21,32 +26,20 @@ interface MeetingTypeInput {
   durationMinutes: number;
 }
 
-interface ErrorBody {
-  error: {
-    code: string;
-    message: string;
-  };
-}
-
-type ParseResult = { ok: true; value: MeetingTypeInput } | { ok: false; error: ErrorBody['error'] };
-
 const toResponse = (row: MeetingTypeRow): MeetingTypeResponse => ({
   id: row.id,
   name: row.name,
   durationMinutes: row.duration_minutes,
 });
 
-const invalid = (code: string, message: string): ParseResult => ({
-  ok: false,
-  error: { code, message },
-});
+const parseInput = (body: unknown): ParseResult<MeetingTypeInput> => {
+  const object = parseBodyObject(body);
 
-const parseInput = (body: unknown): ParseResult => {
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return invalid('INVALID_BODY', 'Тело запроса должно быть объектом');
+  if (!object.ok) {
+    return object;
   }
 
-  const { name, durationMinutes } = body as Record<string, unknown>;
+  const { name, durationMinutes } = object.value;
 
   if (typeof name !== 'string' || name.trim() === '') {
     return invalid('INVALID_NAME', 'Название типа встречи не может быть пустым');
@@ -63,17 +56,14 @@ const parseInput = (body: unknown): ParseResult => {
   return { ok: true, value: { name: name.trim(), durationMinutes } };
 };
 
-const calendarDayNumber = (date: DateTime): number =>
-  Date.UTC(date.year, date.month - 1, date.day) / 86_400_000;
-
 export const registerMeetingTypesRoutes = (
   app: FastifyInstance,
   db: DatabaseSync,
   schedule: ScheduleConfig,
 ): void => {
   app.get('/api/meeting-types', async (request) => {
-    const query = request.query as { available?: string } | undefined;
-    const availableOnly = query?.available === 'true' || query?.available === '1';
+    const query = request.query as { available?: string };
+    const availableOnly = query.available === 'true' || query.available === '1';
 
     if (availableOnly) {
       const rows = db
@@ -85,13 +75,13 @@ export const registerMeetingTypesRoutes = (
            WHERE mt.archived = 0 AND b.id IS NULL
            ORDER BY mt.id, s.start_utc`,
         )
-        .all() as unknown as MeetingTypeRow[];
+        .all() as unknown as AvailableMeetingTypeRow[];
       const now = DateTime.now().setZone(schedule.timezone);
-      const lastDay = calendarDayNumber(now) + 13;
+      const lastDay = calendarDayNumber(now) + HORIZON_DAYS - 1;
       const available = new Map<number, MeetingTypeResponse>();
 
       for (const row of rows) {
-        const start = DateTime.fromISO(row.start_utc, { zone: schedule.timezone });
+        const start = DateTime.fromISO(row.start_utc, { zone: 'utc' }).setZone(schedule.timezone);
 
         if (!start.isValid || start.toMillis() <= now.toMillis()) {
           continue;
@@ -119,25 +109,19 @@ export const registerMeetingTypesRoutes = (
   });
 
   app.delete<{ Params: { id: string } }>('/api/meeting-types/:id', async (request, reply) => {
-    const rawId = request.params.id;
+    const id = parseIdParam(request.params.id);
 
-    if (!/^\d+$/.test(rawId) || Number(rawId) <= 0) {
-      return reply.code(400).send({
-        error: {
-          code: 'INVALID_MEETING_TYPE',
-          message: 'Идентификатор типа встречи указан неверно',
-        },
-      });
+    if (id === null) {
+      return reply
+        .code(400)
+        .send(errorBody('INVALID_MEETING_TYPE', 'Идентификатор типа встречи указан неверно'));
     }
 
-    const id = Number(rawId);
     const existing = db.prepare('SELECT id, archived FROM meeting_types WHERE id = ?').get(id) as
       { id: number; archived: number } | undefined;
 
     if (!existing) {
-      return reply.code(404).send({
-        error: { code: 'MEETING_TYPE_NOT_FOUND', message: 'Тип встречи не найден' },
-      });
+      return reply.code(404).send(errorBody('MEETING_TYPE_NOT_FOUND', 'Тип встречи не найден'));
     }
 
     if (existing.archived === 0) {
@@ -164,7 +148,7 @@ export const registerMeetingTypesRoutes = (
     const parsed = parseInput(request.body);
 
     if (!parsed.ok) {
-      return reply.code(400).send({ error: parsed.error });
+      return reply.code(400).send(errorBody(parsed.error.code, parsed.error.message));
     }
 
     const { name, durationMinutes } = parsed.value;

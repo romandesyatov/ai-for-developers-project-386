@@ -2,8 +2,8 @@ import { IANAZone } from 'luxon';
 
 export interface ScheduleConfig {
   timezone: string;
-  workdayStart: string;
-  workdayEnd: string;
+  workingHoursStart: string;
+  workingHoursEnd: string;
 }
 
 export interface AppConfig {
@@ -14,8 +14,8 @@ export interface AppConfig {
 }
 
 const DEFAULT_TIMEZONE = 'America/New_York';
-const DEFAULT_WORKDAY_START = '09:00';
-const DEFAULT_WORKDAY_END = '18:00';
+const DEFAULT_WORKING_HOURS_START = '09:00';
+const DEFAULT_WORKING_HOURS_END = '18:00';
 const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const parsePort = (value: string | undefined): number => {
@@ -43,7 +43,7 @@ export const config: AppConfig = {
   databasePath: process.env.DATABASE_PATH ?? 'data/calendar.sqlite',
   schedule: {
     timezone: parseTimezone(process.env.OWNER_TIMEZONE),
-    workdayStart: parseTime(process.env.WORKING_HOURS_START, DEFAULT_WORKDAY_START),
-    workdayEnd: parseTime(process.env.WORKING_HOURS_END, DEFAULT_WORKDAY_END),
+    workingHoursStart: parseTime(process.env.WORKING_HOURS_START, DEFAULT_WORKING_HOURS_START),
+    workingHoursEnd: parseTime(process.env.WORKING_HOURS_END, DEFAULT_WORKING_HOURS_END),
   },
 };

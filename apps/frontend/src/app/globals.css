@@ -82,9 +82,10 @@ main {
   border-radius: 0.5rem;
 }
 
-.slot--past {
-  color: #6e7781;
-  background: #f6f8fa;
+.slot--booked {
+  border-color: var(--accent-color);
+  background: #ddf4ff;
+  font-weight: 600;
 }
 
 .slot--current {
@@ -93,10 +94,16 @@ main {
   box-shadow: 0 0 0 2px rgb(26 127 55 / 25%);
 }
 
-.slot--booked {
-  border-color: var(--accent-color);
-  background: #ddf4ff;
-  font-weight: 600;
+.slot--past,
+.slot--past.slot--booked {
+  color: #6e7781;
+  background: #f6f8fa;
+  border-color: #d0d7de;
+  font-weight: 400;
+}
+
+.slot--past .slot__booking {
+  color: inherit;
 }
 
 .slot__state,
