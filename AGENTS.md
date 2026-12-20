@@ -42,6 +42,7 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 - `next-env.d.ts` and `tsconfig.tsbuildinfo` are generated — don't hand-edit them.
 - `.github/workflows/hexlet-check.yml` is Hexlet's test harness: never delete or edit it, and don't rename the repo. `.github/workflows/check.yml` is the project's own check.
 - UI copy is Russian and tests assert exact Russian strings (e.g. nav labels) — keep new copy consistent.
+- GitHub MCP вызывается через `execute` как `tools.github.*`; `issue_write`/`issue_read` всегда требуют `method`, а `execute` не откатывает уже выполненные вызовы при ошибке — правила и частые ошибки см. в `docs/agents/issue-tracker.md`.
 
 ## Agent skills
 

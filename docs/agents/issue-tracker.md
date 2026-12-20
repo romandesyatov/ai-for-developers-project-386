@@ -17,6 +17,15 @@ Issue и spec этого репозитория хранятся в GitHub Issue
 
 Владелец и репозиторий берутся из `git remote -v` и подтверждаются через `github.get_me`: репозиторий принадлежит `romandesyatov`. Создавайте issue только в репозитории пользователя; никогда в `mattpocock/skills`.
 
+## Вызовы GitHub MCP через `execute`
+
+- В этом документе вызовы сокращены как `github.*`; внутри `execute` они доступны только как `tools.github.<tool>(...)`. Перед первым вызовом проверяйте точное имя и сигнатуру через `search({ namespace: "github", query: "<что нужно>" })` — не угадывайте имена.
+- Инструментов `github.get_issue` / `github.update_issue` нет (ошибка `Unknown tool 'github.get_issue'`): для issue используйте `github.issue_read` и `github.issue_write`.
+- `github.issue_write` **всегда** требует `method`: `"create"` для создания и `"update"` для любого изменения существующей issue — закрытия, `assignees`, `labels`, `body`, `state`. Без `method` вызов падает с `Invalid arguments for tool "github_issue_write": - method: Missing key`, даже если остальные поля верны. Закрытие:
+  `github.issue_write({ method: "update", owner, repo, issue_number, state: "closed", state_reason: "completed" })`.
+- `github.issue_read` тоже требует `method`: `"get"`, `"get_comments"`, `"get_sub_issues"`, `"get_labels"`, `"get_parent"`. Форма ответа зависит от метода: `res.issue`, `res.comments`, `res.sub_issues`, `res.labels`.
+- В `execute` нет отката уже выполненных вызовов: если скрипт упал на середине, предыдущие вызовы уже применились (например, комментарий опубликован, а закрытие не прошло). При повторе сначала прочитайте состояние через `github.issue_read`, не дублируйте комментарии/issue и повторяйте только недостающее действие.
+
 ## PR как источник запросов
 
 **PR как источник запросов: нет.** _(Меняйте на `yes`, если репозиторий считает внешние PR запросами фич; `/triage` читает этот флаг.)_
