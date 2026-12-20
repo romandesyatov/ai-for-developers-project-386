@@ -5,9 +5,9 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Layout (npm workspaces)
 
 - Root `package.json` declares workspaces `apps/*`; packages are `@call-calendar/backend` and `@call-calendar/frontend`. Root scripts only fan out via `npm run <script> --workspaces --if-present` — there is no root `build` or `format` script.
-- Backend entry: `apps/backend/src/index.ts` → `buildApp(db)` in `src/app.ts`. Route modules live in `src/routes/*.ts` and self-register via `register*Routes(app, db)`. Env config: `src/config.ts`; DB: `src/db.ts`. Only `GET /api/health` exists today.
-- Frontend (Next.js App Router) entry: `apps/frontend/src/app/layout.tsx` renders shared `Navigation`; pages are `app/page.tsx`, `app/admin/page.tsx`, `app/book/page.tsx` (placeholders). Shared nav: `src/components/navigation.tsx`; API helper: `src/lib/api.ts`. Path alias `@/*` → `./src/*`.
-- `README.md` and `requirements.md` are the product spec (owner/guest roles, 14-day horizon, US/Eastern 9–18, no auth). Domain logic is not implemented yet — this is a scaffold; implement against those docs. Docker packaging is required there but no `Dockerfile` exists yet.
+- Backend entry: `apps/backend/src/index.ts` → `buildApp(db)` in `src/app.ts`. Route modules live in `src/routes/*.ts` and self-register via `register*Routes(app, db)` (health, meeting types, slots, bookings). Env config: `src/config.ts`; DB: `src/db.ts`.
+- Frontend (Next.js App Router) entry: `apps/frontend/src/app/layout.tsx` renders shared `Navigation` and injects runtime API config; pages are `app/page.tsx`, `app/admin/page.tsx`, `app/book/page.tsx`. Shared nav: `src/components/navigation.tsx`; API helper: `src/lib/api.ts`; runtime config: `src/lib/runtime-config.ts`. Path alias `@/*` → `./src/*`.
+- `README.md` and `requirements.md` are the product spec (owner/guest roles, 14-day horizon, US/Eastern 9–18, no auth). `Dockerfile` is a single multi-stage image running Next.js (:3000) and API (:3001) via `scripts/start.mjs`; `npm run build` then `npm start` runs the same production build locally.
 
 ## Setup / toolchain
 
@@ -19,6 +19,7 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Commands
 
 - `npm run dev` — starts both apps concurrently (frontend :3000, backend :3001). Single app: `npm run dev --workspace=apps/backend` (or `apps/frontend`).
+- `npm run build` — builds both workspaces (`dist/` and `.next/`); `npm start` — starts both production processes via `scripts/start.mjs`.
 - `npm run check` — canonical verification, ordered `lint → typecheck → test`; this is exactly what `.github/workflows/check.yml` runs on every push/tag. Run it before finishing.
 - `npm run lint` (ESLint + `prettier --check`), `npm run typecheck`, `npm test` — each fans out across workspaces.
 - Formatting is per-workspace only: `npm run format --workspace=apps/backend` (or `apps/frontend`). No root `format` script.
@@ -27,7 +28,7 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Env / config
 
 - Backend (`apps/backend/src/config.ts`): `HOST` (default `127.0.0.1`), `PORT` (3001), `DATABASE_PATH` (`data/calendar.sqlite`).
-- Frontend (`apps/frontend/src/lib/api.ts`): `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`), normalized by `getApiUrl()`. `.env*` is gitignored except `.env.example` (none committed).
+- Frontend (`apps/frontend/src/lib/api.ts`): `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`), normalized by `getApiUrl()`. Build-time value is inlined by Next.js; runtime value is read by the dynamic root layout (`connection()`) and injected via `window.__CALL_CALENDAR_CONFIG__`, taking precedence. `.env*` is gitignored except `.env.example` (none committed).
 
 ## Workflow / commits
 

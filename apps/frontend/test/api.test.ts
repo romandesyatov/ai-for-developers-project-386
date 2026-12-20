@@ -11,14 +11,21 @@ import {
   fetchSlots,
   getApiUrl,
 } from '../src/lib/api';
+import { buildRuntimeConfigScript } from '../src/lib/runtime-config';
 
 const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
+const runtimeGlobal = globalThis as typeof globalThis & {
+  __CALL_CALENDAR_CONFIG__?: { apiUrl: string };
+};
 
 beforeEach(() => {
   delete process.env.NEXT_PUBLIC_API_URL;
+  delete runtimeGlobal.__CALL_CALENDAR_CONFIG__;
 });
 
 afterEach(() => {
+  delete runtimeGlobal.__CALL_CALENDAR_CONFIG__;
+
   if (originalApiUrl === undefined) {
     delete process.env.NEXT_PUBLIC_API_URL;
   } else {
@@ -36,6 +43,32 @@ describe('getApiUrl', () => {
     process.env.NEXT_PUBLIC_API_URL = 'https://api.example.com/';
 
     expect(getApiUrl('/api/health')).toBe('https://api.example.com/api/health');
+  });
+
+  it('prefers the runtime API url over the build-time value', () => {
+    process.env.NEXT_PUBLIC_API_URL = 'https://build.example.com/';
+    runtimeGlobal.__CALL_CALENDAR_CONFIG__ = { apiUrl: 'https://runtime.example.com/' };
+
+    expect(getApiUrl('/api/health')).toBe('https://runtime.example.com/api/health');
+  });
+
+  it('applies the API url from the rendered runtime config script', () => {
+    const script = buildRuntimeConfigScript('https://runtime.example.com/');
+
+    new Function(script)();
+
+    expect(getApiUrl('/api/health')).toBe('https://runtime.example.com/api/health');
+  });
+
+  it('escapes script-closing sequences in the runtime config script', () => {
+    const apiUrl = 'https://example.com/</script><script>alert(1)</script>';
+    const script = buildRuntimeConfigScript(apiUrl);
+
+    expect(script.toLowerCase()).not.toContain('</script');
+
+    new Function(script)();
+
+    expect(getApiUrl()).toBe(apiUrl);
   });
 });
 
