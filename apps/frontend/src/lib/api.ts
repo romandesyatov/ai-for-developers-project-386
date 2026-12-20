@@ -41,6 +41,12 @@ export interface CreateBookingInput {
   guestName: string;
 }
 
+export interface BookingOverview extends Booking {
+  meetingTypeId: number;
+  meetingTypeName: string;
+  startUtc: string;
+}
+
 export class ApiError extends Error {
   readonly code: string;
 
@@ -152,6 +158,16 @@ export const fetchSlots = async (
   }
 
   return (await response.json()) as Slot[];
+};
+
+export const fetchBookings = async (): Promise<BookingOverview[]> => {
+  const response = await request('/api/bookings');
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as BookingOverview[];
 };
 
 export const createBooking = async (input: CreateBookingInput): Promise<Booking> => {

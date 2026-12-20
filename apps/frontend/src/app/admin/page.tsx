@@ -1,10 +1,34 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { createMeetingType, createSlot, fetchMeetingTypes, type MeetingType } from '../../lib/api';
+import {
+  createMeetingType,
+  createSlot,
+  fetchBookings,
+  fetchMeetingTypes,
+  type BookingOverview,
+  type MeetingType,
+} from '../../lib/api';
+
+const formatDateTime = (iso: string): string => {
+  const date = new Date(iso);
+
+  if (Number.isNaN(date.getTime())) {
+    return iso;
+  }
+
+  const day = String(date.getDate()).padStart(2, '0');
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const year = date.getFullYear();
+  const hours = String(date.getHours()).padStart(2, '0');
+  const minutes = String(date.getMinutes()).padStart(2, '0');
+
+  return `${day}.${month}.${year}, ${hours}:${minutes}`;
+};
 
 export default function AdminPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
+  const [bookings, setBookings] = useState<BookingOverview[]>([]);
   const [name, setName] = useState('');
   const [duration, setDuration] = useState('');
   const [slotMeetingTypeId, setSlotMeetingTypeId] = useState('');
@@ -18,9 +42,10 @@ export default function AdminPage() {
 
     const load = async () => {
       try {
-        const types = await fetchMeetingTypes();
+        const [types, bookingList] = await Promise.all([fetchMeetingTypes(), fetchBookings()]);
         if (active) {
           setMeetingTypes(types);
+          setBookings(bookingList);
         }
       } catch (err) {
         if (active) {
@@ -151,6 +176,19 @@ export default function AdminPage() {
         <button type="submit">Создать слот</button>
       </form>
       {slotConfirmation ? <p>{slotConfirmation}</p> : null}
+      <h2>Записи гостей</h2>
+      {bookings.length === 0 ? (
+        <p>Записей пока нет.</p>
+      ) : (
+        <ul aria-label="Все записи">
+          {bookings.map((booking) => (
+            <li key={booking.id}>
+              {booking.guestName} — {booking.meetingTypeName} —{' '}
+              <time dateTime={booking.startUtc}>{formatDateTime(booking.startUtc)}</time>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }

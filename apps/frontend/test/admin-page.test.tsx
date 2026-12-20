@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminPage from '../src/app/admin/page';
 
@@ -8,14 +8,25 @@ interface StoredMeetingType {
   durationMinutes: number;
 }
 
+interface StoredBooking {
+  id: number;
+  slotId: number;
+  guestName: string;
+  meetingTypeId: number;
+  meetingTypeName: string;
+  startUtc: string;
+}
+
 const api = vi.hoisted(() => ({
   fetchMeetingTypes: vi.fn(),
+  fetchBookings: vi.fn(),
   createMeetingType: vi.fn(),
   createSlot: vi.fn(),
 }));
 
 vi.mock('../src/lib/api', () => ({
   fetchMeetingTypes: api.fetchMeetingTypes,
+  fetchBookings: api.fetchBookings,
   createMeetingType: api.createMeetingType,
   createSlot: api.createSlot,
 }));
@@ -23,8 +34,10 @@ vi.mock('../src/lib/api', () => ({
 describe('AdminPage', () => {
   beforeEach(() => {
     api.fetchMeetingTypes.mockReset();
+    api.fetchBookings.mockReset();
     api.createMeetingType.mockReset();
     api.createSlot.mockReset();
+    api.fetchBookings.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -134,5 +147,84 @@ describe('AdminPage', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(serverMessage);
+  });
+
+  it('shows all guest bookings with guest name, meeting type and slot time', async () => {
+    const firstStart = new Date(2027, 0, 5, 10, 0).toISOString();
+    const secondStart = new Date(2027, 0, 6, 14, 30).toISOString();
+    api.fetchMeetingTypes.mockResolvedValue([]);
+    api.fetchBookings.mockResolvedValue([
+      {
+        id: 1,
+        slotId: 10,
+        guestName: 'Иван',
+        meetingTypeId: 1,
+        meetingTypeName: 'Консультация',
+        startUtc: firstStart,
+      },
+      {
+        id: 2,
+        slotId: 11,
+        guestName: 'Пётр',
+        meetingTypeId: 2,
+        meetingTypeName: 'Созвон с командой',
+        startUtc: secondStart,
+      },
+    ]);
+
+    render(<AdminPage />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Записи гостей' })).toBeTruthy();
+    const list = await screen.findByRole('list', { name: 'Все записи' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(2);
+    expect(items[0]?.textContent).toContain('Иван');
+    expect(items[0]?.textContent).toContain('Консультация');
+    expect(items[0]?.textContent).toContain('05.01.2027, 10:00');
+    expect(items[0]?.querySelector('time')?.getAttribute('datetime')).toBe(firstStart);
+    expect(items[1]?.textContent).toContain('Пётр');
+    expect(items[1]?.textContent).toContain('Созвон с командой');
+    expect(items[1]?.textContent).toContain('06.01.2027, 14:30');
+    expect(items[1]?.querySelector('time')?.getAttribute('datetime')).toBe(secondStart);
+  });
+
+  it('shows an empty state when there are no bookings', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([]);
+    api.fetchBookings.mockResolvedValue([]);
+
+    render(<AdminPage />);
+
+    expect(await screen.findByText('Записей пока нет.')).toBeTruthy();
+  });
+
+  it('shows a new guest booking after confirmation when the page is opened again', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([]);
+    let storedBookings: StoredBooking[] = [];
+    api.fetchBookings.mockImplementation(async () => storedBookings);
+
+    const { unmount } = render(<AdminPage />);
+    await screen.findByText('Записей пока нет.');
+    unmount();
+
+    const startUtc = new Date(2027, 0, 5, 10, 0).toISOString();
+    storedBookings = [
+      {
+        id: 3,
+        slotId: 12,
+        guestName: 'Анна',
+        meetingTypeId: 1,
+        meetingTypeName: 'Консультация',
+        startUtc,
+      },
+    ];
+
+    render(<AdminPage />);
+
+    const list = await screen.findByRole('list', { name: 'Все записи' });
+    const items = within(list).getAllByRole('listitem');
+    expect(items).toHaveLength(1);
+    expect(items[0]?.textContent).toContain('Анна');
+    expect(items[0]?.textContent).toContain('Консультация');
+    expect(items[0]?.textContent).toContain('05.01.2027, 10:00');
   });
 });

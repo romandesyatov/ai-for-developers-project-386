@@ -7,6 +7,24 @@ interface SlotRow {
   start_utc: string;
 }
 
+interface BookingListRow {
+  id: number;
+  slot_id: number;
+  guest_name: string;
+  meeting_type_id: number;
+  meeting_type_name: string;
+  start_utc: string;
+}
+
+interface BookingOverviewResponse {
+  id: number;
+  slotId: number;
+  guestName: string;
+  meetingTypeId: number;
+  meetingTypeName: string;
+  startUtc: string;
+}
+
 interface BookingResponse {
   id: number;
   slotId: number;
@@ -62,6 +80,30 @@ const isUniqueSlotError = (error: unknown): boolean =>
   error instanceof Error && /UNIQUE constraint failed: bookings\.slot_id/i.test(error.message);
 
 export const registerBookingsRoutes = (app: FastifyInstance, db: DatabaseSync): void => {
+  app.get('/api/bookings', async () => {
+    const rows = db
+      .prepare(
+        `SELECT b.id, b.slot_id, b.guest_name, mt.id AS meeting_type_id,
+                mt.name AS meeting_type_name, s.start_utc
+         FROM bookings b
+         JOIN slots s ON s.id = b.slot_id
+         JOIN meeting_types mt ON mt.id = s.type_id
+         ORDER BY s.start_utc, b.id`,
+      )
+      .all() as unknown as BookingListRow[];
+
+    const bookings: BookingOverviewResponse[] = rows.map((row) => ({
+      id: row.id,
+      slotId: row.slot_id,
+      guestName: row.guest_name,
+      meetingTypeId: row.meeting_type_id,
+      meetingTypeName: row.meeting_type_name,
+      startUtc: row.start_utc,
+    }));
+
+    return bookings;
+  });
+
   app.post('/api/bookings', async (request, reply) => {
     const parsed = parseInput(request.body);
 
