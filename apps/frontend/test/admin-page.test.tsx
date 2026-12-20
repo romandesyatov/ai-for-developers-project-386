@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AdminPage from '../src/app/admin/page';
 
@@ -11,12 +11,14 @@ interface StoredMeetingType {
 const api = vi.hoisted(() => ({
   fetchMeetingTypes: vi.fn(),
   createMeetingType: vi.fn(),
+  deleteMeetingType: vi.fn(),
   createSlot: vi.fn(),
 }));
 
 vi.mock('../src/lib/api', () => ({
   fetchMeetingTypes: api.fetchMeetingTypes,
   createMeetingType: api.createMeetingType,
+  deleteMeetingType: api.deleteMeetingType,
   createSlot: api.createSlot,
 }));
 
@@ -24,6 +26,7 @@ describe('AdminPage', () => {
   beforeEach(() => {
     api.fetchMeetingTypes.mockReset();
     api.createMeetingType.mockReset();
+    api.deleteMeetingType.mockReset();
     api.createSlot.mockReset();
   });
 
@@ -117,6 +120,49 @@ describe('AdminPage', () => {
       });
     });
     expect(await screen.findByText('Слот создан.')).toBeTruthy();
+  });
+
+  it('deletes a meeting type from the list and from the slot type selector', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([
+      { id: 1, name: 'Консультация', durationMinutes: 30 },
+      { id: 2, name: 'Созвон с командой', durationMinutes: 60 },
+    ]);
+    api.deleteMeetingType.mockResolvedValue(undefined);
+
+    render(<AdminPage />);
+    const initialItems = await screen.findAllByRole('listitem');
+    fireEvent.change(screen.getByLabelText('Тип встречи'), { target: { value: '1' } });
+
+    const targetItem = initialItems.find((item) => item.textContent?.includes('Консультация'));
+    expect(targetItem).toBeTruthy();
+    fireEvent.click(within(targetItem as HTMLElement).getByRole('button', { name: 'Удалить' }));
+
+    await waitFor(() => {
+      expect(api.deleteMeetingType).toHaveBeenCalledWith(1);
+    });
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('listitem')).toHaveLength(1);
+    });
+    const text = screen.getAllByRole('listitem')[0]?.textContent;
+    expect(text).toContain('Созвон с командой');
+    expect(screen.queryByRole('option', { name: /Консультация/ })).toBeNull();
+    const slotTypeSelect = screen.getByLabelText('Тип встречи') as HTMLSelectElement;
+    expect(slotTypeSelect.value).toBe('');
+  });
+
+  it('shows the API error message and keeps the meeting type when deletion fails', async () => {
+    api.fetchMeetingTypes.mockResolvedValue([{ id: 1, name: 'Консультация', durationMinutes: 30 }]);
+    const serverMessage = 'Тип встречи не найден';
+    api.deleteMeetingType.mockRejectedValue(new Error(serverMessage));
+
+    render(<AdminPage />);
+    const item = await screen.findByRole('listitem');
+    fireEvent.click(within(item).getByRole('button', { name: 'Удалить' }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(serverMessage);
+    expect(screen.getByRole('listitem').textContent).toContain('Консультация');
   });
 
   it('shows the validation error message returned when creating a slot', async () => {

@@ -23,6 +23,8 @@ interface SlotResponse {
 interface SlotListRow {
   id: number;
   type_id: number;
+  name: string;
+  duration_minutes: number;
   start_utc: string;
   archived: number;
   booking_id: number | null;
@@ -30,6 +32,8 @@ interface SlotListRow {
 }
 
 interface SlotListResponse extends SlotResponse {
+  meetingTypeName: string;
+  durationMinutes: number;
   booked: boolean;
   guestName: string | null;
 }
@@ -133,7 +137,8 @@ export const registerSlotsRoutes = (
     const dayEnd = dayStart.plus({ days: 1 });
     const rows = db
       .prepare(
-        `SELECT s.id, s.type_id, s.start_utc, mt.archived, b.id AS booking_id, b.guest_name
+        `SELECT s.id, s.type_id, mt.name, mt.duration_minutes, s.start_utc, mt.archived,
+                b.id AS booking_id, b.guest_name
          FROM slots s
          JOIN meeting_types mt ON mt.id = s.type_id
          LEFT JOIN bookings b ON b.slot_id = s.id
@@ -162,6 +167,8 @@ export const registerSlotsRoutes = (
       slots.push({
         id: row.id,
         meetingTypeId: row.type_id,
+        meetingTypeName: row.name,
+        durationMinutes: row.duration_minutes,
         startUtc: row.start_utc,
         booked: row.booking_id !== null,
         guestName: row.booking_id !== null ? row.guest_name : null,

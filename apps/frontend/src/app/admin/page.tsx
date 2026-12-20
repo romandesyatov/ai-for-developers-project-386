@@ -1,7 +1,13 @@
 'use client';
 
 import { useEffect, useState, type FormEvent } from 'react';
-import { createMeetingType, createSlot, fetchMeetingTypes, type MeetingType } from '../../lib/api';
+import {
+  createMeetingType,
+  createSlot,
+  deleteMeetingType,
+  fetchMeetingTypes,
+  type MeetingType,
+} from '../../lib/api';
 
 export default function AdminPage() {
   const [meetingTypes, setMeetingTypes] = useState<MeetingType[]>([]);
@@ -50,6 +56,19 @@ export default function AdminPage() {
       setDuration('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось создать тип встречи');
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    setError(null);
+    setSlotConfirmation(null);
+
+    try {
+      await deleteMeetingType(id);
+      setMeetingTypes((current) => current.filter((meetingType) => meetingType.id !== id));
+      setSlotMeetingTypeId((current) => (current === String(id) ? '' : current));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить тип встречи');
     }
   };
 
@@ -105,7 +124,10 @@ export default function AdminPage() {
         <ul>
           {meetingTypes.map((meetingType) => (
             <li key={meetingType.id}>
-              {meetingType.name} — {meetingType.durationMinutes} мин
+              {meetingType.name} — {meetingType.durationMinutes} мин{' '}
+              <button type="button" onClick={() => void handleDelete(meetingType.id)}>
+                Удалить
+              </button>
             </li>
           ))}
         </ul>
