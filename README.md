@@ -71,6 +71,7 @@ npm run dev
 - Бекенд: http://localhost:3001/api/health
 - Адрес API для фронтенда переопределяется переменной `NEXT_PUBLIC_API_URL`
 - Порт бекенда — `PORT` (по умолчанию `3001`), файл SQLite — `DATABASE_PATH` (по умолчанию `data/calendar.sqlite`)
+- Часовой пояс владельца — `OWNER_TIMEZONE` (по умолчанию `America/New_York`), рабочие часы — `WORKING_HOURS_START` и `WORKING_HOURS_END` (по умолчанию `09:00` и `18:00`)
 
 Отдельный запуск: `npm run dev --workspace=apps/backend` и `npm run dev --workspace=apps/frontend`.
 

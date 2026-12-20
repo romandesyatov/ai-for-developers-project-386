@@ -12,6 +12,12 @@ const initializeSchema = (db: Database): void => {
       duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
       archived INTEGER NOT NULL DEFAULT 0
     );
+
+    CREATE TABLE IF NOT EXISTS slots (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      type_id INTEGER NOT NULL REFERENCES meeting_types(id),
+      start_utc TEXT NOT NULL
+    );
   `);
 };
 
