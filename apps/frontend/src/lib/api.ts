@@ -1,4 +1,5 @@
-const DEFAULT_API_URL = 'http://localhost:3001';
+import { DEFAULT_API_URL, getRuntimeApiUrl, normalizeApiUrl } from './runtime-config';
+
 const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запрос';
 
 export interface MeetingType {
@@ -60,7 +61,8 @@ export class ApiError extends Error {
 }
 
 export const getApiUrl = (path = ''): string => {
-  const baseUrl = (process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '');
+  const configured = getRuntimeApiUrl() ?? normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
+  const baseUrl = (configured ?? DEFAULT_API_URL).replace(/\/+$/, '');
   const suffix = path.replace(/^\/+/, '');
 
   return suffix === '' ? baseUrl : `${baseUrl}/${suffix}`;
