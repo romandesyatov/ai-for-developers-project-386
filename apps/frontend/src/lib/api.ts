@@ -1,8 +1,79 @@
 const DEFAULT_API_URL = 'http://localhost:3001';
+const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запрос';
+
+export interface MeetingType {
+  id: number;
+  name: string;
+  durationMinutes: number;
+}
+
+export interface CreateMeetingTypeInput {
+  name: string;
+  durationMinutes: number;
+}
+
+export class ApiError extends Error {
+  readonly code: string;
+
+  constructor(code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.code = code;
+  }
+}
 
 export const getApiUrl = (path = ''): string => {
   const baseUrl = (process.env.NEXT_PUBLIC_API_URL ?? DEFAULT_API_URL).replace(/\/+$/, '');
   const suffix = path.replace(/^\/+/, '');
 
   return suffix === '' ? baseUrl : `${baseUrl}/${suffix}`;
+};
+
+const toApiError = async (response: Response): Promise<ApiError> => {
+  try {
+    const payload = (await response.json()) as {
+      error?: { code?: unknown; message?: unknown };
+    };
+    const code = typeof payload.error?.code === 'string' ? payload.error.code : 'UNKNOWN_ERROR';
+    const message =
+      typeof payload.error?.message === 'string' && payload.error.message !== ''
+        ? payload.error.message
+        : FALLBACK_ERROR_MESSAGE;
+
+    return new ApiError(code, message);
+  } catch {
+    return new ApiError('UNKNOWN_ERROR', FALLBACK_ERROR_MESSAGE);
+  }
+};
+
+const request = async (path: string, init?: RequestInit): Promise<Response> => {
+  try {
+    return init ? await fetch(getApiUrl(path), init) : await fetch(getApiUrl(path));
+  } catch {
+    throw new ApiError('NETWORK_ERROR', 'Не удалось связаться с сервером');
+  }
+};
+
+export const fetchMeetingTypes = async (): Promise<MeetingType[]> => {
+  const response = await request('/api/meeting-types');
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as MeetingType[];
+};
+
+export const createMeetingType = async (input: CreateMeetingTypeInput): Promise<MeetingType> => {
+  const response = await request('/api/meeting-types', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as MeetingType;
 };
