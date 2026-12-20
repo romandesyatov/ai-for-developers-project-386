@@ -20,6 +20,20 @@ interface SlotResponse {
   startUtc: string;
 }
 
+interface SlotListRow {
+  id: number;
+  type_id: number;
+  start_utc: string;
+  archived: number;
+  booking_id: number | null;
+  guest_name: string | null;
+}
+
+interface SlotListResponse extends SlotResponse {
+  booked: boolean;
+  guestName: string | null;
+}
+
 interface SlotInput {
   meetingTypeId: number;
   start: string;
@@ -33,6 +47,21 @@ interface ApiError {
 type ParseResult = { ok: true; value: SlotInput } | { ok: false; error: ApiError };
 
 const START_PATTERN = /^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$/;
+const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const parseOwnerDay = (value: unknown, timezone: string): DateTime | null => {
+  if (typeof value !== 'string' || !DATE_PATTERN.test(value)) {
+    return null;
+  }
+
+  const day = DateTime.fromISO(value, { zone: timezone });
+
+  if (!day.isValid || day.toISODate() !== value) {
+    return null;
+  }
+
+  return day.startOf('day');
+};
 
 const toMinutesOfDay = (value: string): number => {
   const [hours = 0, minutes = 0] = value.split(':').map(Number);
@@ -70,6 +99,78 @@ export const registerSlotsRoutes = (
   db: DatabaseSync,
   schedule: ScheduleConfig,
 ): void => {
+  app.get('/api/slots', async (request, reply) => {
+    const query = request.query as Record<string, unknown> | undefined;
+    const dayStart = parseOwnerDay(query?.date, schedule.timezone);
+
+    if (!dayStart) {
+      return reply.code(400).send({
+        error: {
+          code: 'INVALID_DATE',
+          message: 'Дата должна быть в формате ГГГГ-ММ-ДД',
+        },
+      });
+    }
+
+    let meetingTypeId: number | undefined;
+    const rawMeetingTypeId = query?.meetingTypeId;
+
+    if (rawMeetingTypeId !== undefined) {
+      if (
+        typeof rawMeetingTypeId !== 'string' ||
+        !/^\d+$/.test(rawMeetingTypeId) ||
+        Number(rawMeetingTypeId) <= 0
+      ) {
+        return reply.code(400).send({
+          error: { code: 'INVALID_MEETING_TYPE', message: 'Тип встречи должен быть указан' },
+        });
+      }
+
+      meetingTypeId = Number(rawMeetingTypeId);
+    }
+
+    const availableOnly = query?.available === 'true' || query?.available === '1';
+    const dayEnd = dayStart.plus({ days: 1 });
+    const rows = db
+      .prepare(
+        `SELECT s.id, s.type_id, s.start_utc, mt.archived, b.id AS booking_id, b.guest_name
+         FROM slots s
+         JOIN meeting_types mt ON mt.id = s.type_id
+         LEFT JOIN bookings b ON b.slot_id = s.id
+         WHERE s.start_utc >= ? AND s.start_utc < ?
+         ORDER BY s.start_utc, s.id`,
+      )
+      .all(
+        dayStart.toUTC().toISO() ?? '',
+        dayEnd.toUTC().toISO() ?? '',
+      ) as unknown as SlotListRow[];
+    const nowMs = Date.now();
+    const slots: SlotListResponse[] = [];
+
+    for (const row of rows) {
+      if (meetingTypeId !== undefined && row.type_id !== meetingTypeId) {
+        continue;
+      }
+
+      if (
+        availableOnly &&
+        (row.booking_id !== null || row.archived !== 0 || Date.parse(row.start_utc) <= nowMs)
+      ) {
+        continue;
+      }
+
+      slots.push({
+        id: row.id,
+        meetingTypeId: row.type_id,
+        startUtc: row.start_utc,
+        booked: row.booking_id !== null,
+        guestName: row.booking_id !== null ? row.guest_name : null,
+      });
+    }
+
+    return slots;
+  });
+
   app.post('/api/slots', async (request, reply) => {
     const parsed = parseInput(request.body);
 

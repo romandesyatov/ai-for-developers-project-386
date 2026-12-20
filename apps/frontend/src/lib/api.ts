@@ -16,11 +16,29 @@ export interface Slot {
   id: number;
   meetingTypeId: number;
   startUtc: string;
+  booked?: boolean;
+  guestName?: string | null;
 }
 
 export interface CreateSlotInput {
   meetingTypeId: number;
   start: string;
+}
+
+export interface FetchSlotsOptions {
+  meetingTypeId?: number;
+  availableOnly?: boolean;
+}
+
+export interface Booking {
+  id: number;
+  slotId: number;
+  guestName: string;
+}
+
+export interface CreateBookingInput {
+  slotId: number;
+  guestName: string;
 }
 
 export class ApiError extends Error {
@@ -101,4 +119,51 @@ export const createSlot = async (input: CreateSlotInput): Promise<Slot> => {
   }
 
   return (await response.json()) as Slot;
+};
+
+export const fetchAvailableMeetingTypes = async (): Promise<MeetingType[]> => {
+  const response = await request('/api/meeting-types?available=true');
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as MeetingType[];
+};
+
+export const fetchSlots = async (
+  date: string,
+  options: FetchSlotsOptions = {},
+): Promise<Slot[]> => {
+  const params = new URLSearchParams({ date });
+
+  if (options.meetingTypeId !== undefined) {
+    params.set('meetingTypeId', String(options.meetingTypeId));
+  }
+
+  if (options.availableOnly) {
+    params.set('available', 'true');
+  }
+
+  const response = await request(`/api/slots?${params.toString()}`);
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as Slot[];
+};
+
+export const createBooking = async (input: CreateBookingInput): Promise<Booking> => {
+  const response = await request('/api/bookings', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
+
+  return (await response.json()) as Booking;
 };
