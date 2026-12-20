@@ -18,6 +18,13 @@ const initializeSchema = (db: Database): void => {
       type_id INTEGER NOT NULL REFERENCES meeting_types(id),
       start_utc TEXT NOT NULL
     );
+
+    CREATE TABLE IF NOT EXISTS bookings (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slot_id INTEGER NOT NULL UNIQUE REFERENCES slots(id),
+      guest_name TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
   `);
 };
 

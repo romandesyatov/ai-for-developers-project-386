@@ -1,5 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createMeetingType, createSlot, fetchMeetingTypes, getApiUrl } from '../src/lib/api';
+import {
+  createBooking,
+  createMeetingType,
+  createSlot,
+  fetchAvailableMeetingTypes,
+  fetchMeetingTypes,
+  fetchSlots,
+  getApiUrl,
+} from '../src/lib/api';
 
 const originalApiUrl = process.env.NEXT_PUBLIC_API_URL;
 
@@ -125,5 +133,81 @@ describe('slots API client', () => {
         message: 'Слот должен полностью укладываться в рабочие часы владельца',
       },
     );
+  });
+});
+
+describe('guest booking API client', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('loads only available meeting types', async () => {
+    const meetingTypes = [{ id: 1, name: 'Консультация', durationMinutes: 30 }];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => meetingTypes,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(fetchAvailableMeetingTypes()).resolves.toEqual(meetingTypes);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3001/api/meeting-types?available=true',
+    );
+  });
+
+  it('loads available slots for a day and meeting type', async () => {
+    const slots = [
+      {
+        id: 5,
+        meetingTypeId: 1,
+        startUtc: '2027-01-05T15:00:00.000Z',
+        booked: false,
+        guestName: null,
+      },
+    ];
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => slots,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      fetchSlots('2027-01-05', { meetingTypeId: 1, availableOnly: true }),
+    ).resolves.toEqual(slots);
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://localhost:3001/api/slots?date=2027-01-05&meetingTypeId=1&available=true',
+    );
+  });
+
+  it('creates a booking and returns the confirmation payload', async () => {
+    const created = { id: 9, slotId: 5, guestName: 'Иван' };
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => created,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createBooking({ slotId: 5, guestName: 'Иван' })).resolves.toEqual(created);
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3001/api/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slotId: 5, guestName: 'Иван' }),
+    });
+  });
+
+  it('surfaces the API message when the slot is already booked', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: { code: 'SLOT_ALREADY_BOOKED', message: 'Слот уже занят' },
+      }),
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(createBooking({ slotId: 5, guestName: 'Иван' })).rejects.toMatchObject({
+      code: 'SLOT_ALREADY_BOOKED',
+      message: 'Слот уже занят',
+    });
   });
 });

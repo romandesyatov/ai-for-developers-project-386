@@ -1,10 +1,13 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { FastifyInstance } from 'fastify';
+import { DateTime } from 'luxon';
+import type { ScheduleConfig } from '../config.js';
 
 interface MeetingTypeRow {
   id: number;
   name: string;
   duration_minutes: number;
+  start_utc: string;
 }
 
 interface MeetingTypeResponse {
@@ -60,8 +63,52 @@ const parseInput = (body: unknown): ParseResult => {
   return { ok: true, value: { name: name.trim(), durationMinutes } };
 };
 
-export const registerMeetingTypesRoutes = (app: FastifyInstance, db: DatabaseSync): void => {
-  app.get('/api/meeting-types', async () => {
+const calendarDayNumber = (date: DateTime): number =>
+  Date.UTC(date.year, date.month - 1, date.day) / 86_400_000;
+
+export const registerMeetingTypesRoutes = (
+  app: FastifyInstance,
+  db: DatabaseSync,
+  schedule: ScheduleConfig,
+): void => {
+  app.get('/api/meeting-types', async (request) => {
+    const query = request.query as { available?: string } | undefined;
+    const availableOnly = query?.available === 'true' || query?.available === '1';
+
+    if (availableOnly) {
+      const rows = db
+        .prepare(
+          `SELECT mt.id, mt.name, mt.duration_minutes, s.start_utc
+           FROM meeting_types mt
+           JOIN slots s ON s.type_id = mt.id
+           LEFT JOIN bookings b ON b.slot_id = s.id
+           WHERE mt.archived = 0 AND b.id IS NULL
+           ORDER BY mt.id, s.start_utc`,
+        )
+        .all() as unknown as MeetingTypeRow[];
+      const now = DateTime.now().setZone(schedule.timezone);
+      const lastDay = calendarDayNumber(now) + 13;
+      const available = new Map<number, MeetingTypeResponse>();
+
+      for (const row of rows) {
+        const start = DateTime.fromISO(row.start_utc, { zone: schedule.timezone });
+
+        if (!start.isValid || start.toMillis() <= now.toMillis()) {
+          continue;
+        }
+
+        if (calendarDayNumber(start) > lastDay) {
+          continue;
+        }
+
+        if (!available.has(row.id)) {
+          available.set(row.id, toResponse(row));
+        }
+      }
+
+      return [...available.values()];
+    }
+
     const rows = db
       .prepare(
         'SELECT id, name, duration_minutes FROM meeting_types WHERE archived = 0 ORDER BY id',
