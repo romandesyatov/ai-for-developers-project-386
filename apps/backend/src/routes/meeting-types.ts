@@ -118,6 +118,48 @@ export const registerMeetingTypesRoutes = (
     return rows.map(toResponse);
   });
 
+  app.delete<{ Params: { id: string } }>('/api/meeting-types/:id', async (request, reply) => {
+    const rawId = request.params.id;
+
+    if (!/^\d+$/.test(rawId) || Number(rawId) <= 0) {
+      return reply.code(400).send({
+        error: {
+          code: 'INVALID_MEETING_TYPE',
+          message: 'Идентификатор типа встречи указан неверно',
+        },
+      });
+    }
+
+    const id = Number(rawId);
+    const existing = db.prepare('SELECT id, archived FROM meeting_types WHERE id = ?').get(id) as
+      { id: number; archived: number } | undefined;
+
+    if (!existing) {
+      return reply.code(404).send({
+        error: { code: 'MEETING_TYPE_NOT_FOUND', message: 'Тип встречи не найден' },
+      });
+    }
+
+    if (existing.archived === 0) {
+      db.exec('BEGIN IMMEDIATE');
+
+      try {
+        db.prepare('UPDATE meeting_types SET archived = 1 WHERE id = ?').run(id);
+        db.prepare(
+          `DELETE FROM slots
+           WHERE type_id = ?
+             AND NOT EXISTS (SELECT 1 FROM bookings b WHERE b.slot_id = slots.id)`,
+        ).run(id);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+
+    return reply.code(204).send();
+  });
+
   app.post('/api/meeting-types', async (request, reply) => {
     const parsed = parseInput(request.body);
 

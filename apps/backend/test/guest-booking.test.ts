@@ -93,6 +93,8 @@ describe('guest booking API', () => {
       {
         id: slot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T15:00:00.000Z',
         booked: false,
         guestName: null,
@@ -120,6 +122,8 @@ describe('guest booking API', () => {
       {
         id: freeSlot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T15:00:00.000Z',
         booked: false,
         guestName: null,
@@ -160,6 +164,8 @@ describe('guest booking API', () => {
       {
         id: slot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T15:00:00.000Z',
         booked: true,
         guestName: 'Иван',
@@ -323,6 +329,8 @@ describe('guest booking API', () => {
       {
         id: slot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T14:00:00.000Z',
         booked: false,
         guestName: null,

@@ -3,6 +3,7 @@ import {
   createBooking,
   createMeetingType,
   createSlot,
+  deleteMeetingType,
   deleteSlot,
   fetchAvailableMeetingTypes,
   fetchMeetingTypes,
@@ -69,6 +70,35 @@ describe('meeting types API client', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Разбор задачи', durationMinutes: 45 }),
+    });
+  });
+
+  it('deletes a meeting type through the API', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteMeetingType(7)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3001/api/meeting-types/7', {
+      method: 'DELETE',
+    });
+  });
+
+  it('surfaces the API message when deleting a meeting type fails', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 404,
+      json: async () => ({
+        error: { code: 'MEETING_TYPE_NOT_FOUND', message: 'Тип встречи не найден' },
+      }),
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteMeetingType(7)).rejects.toMatchObject({
+      code: 'MEETING_TYPE_NOT_FOUND',
+      message: 'Тип встречи не найден',
     });
   });
 

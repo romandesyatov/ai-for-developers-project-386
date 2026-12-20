@@ -15,6 +15,8 @@ export interface CreateMeetingTypeInput {
 export interface Slot {
   id: number;
   meetingTypeId: number;
+  meetingTypeName: string;
+  durationMinutes: number;
   startUtc: string;
   booked?: boolean;
   guestName?: string | null;
@@ -105,6 +107,14 @@ export const createMeetingType = async (input: CreateMeetingTypeInput): Promise<
   }
 
   return (await response.json()) as MeetingType;
+};
+
+export const deleteMeetingType = async (id: number): Promise<void> => {
+  const response = await request(`/api/meeting-types/${id}`, { method: 'DELETE' });
+
+  if (!response.ok) {
+    throw await toApiError(response);
+  }
 };
 
 export const createSlot = async (input: CreateSlotInput): Promise<Slot> => {

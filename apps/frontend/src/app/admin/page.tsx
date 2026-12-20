@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   createMeetingType,
   createSlot,
+  deleteMeetingType,
   deleteSlot,
   fetchMeetingTypes,
   fetchSlots,
@@ -85,6 +86,19 @@ export default function AdminPage() {
       setDuration('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Не удалось создать тип встречи');
+    }
+  };
+
+  const handleDelete = async (id: number) => {
+    setError(null);
+    setSlotConfirmation(null);
+
+    try {
+      await deleteMeetingType(id);
+      setMeetingTypes((current) => current.filter((meetingType) => meetingType.id !== id));
+      setSlotMeetingTypeId((current) => (current === String(id) ? '' : current));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Не удалось удалить тип встречи');
     }
   };
 
@@ -190,7 +204,10 @@ export default function AdminPage() {
         <ul>
           {meetingTypes.map((meetingType) => (
             <li key={meetingType.id}>
-              {meetingType.name} — {meetingType.durationMinutes} мин
+              {meetingType.name} — {meetingType.durationMinutes} мин{' '}
+              <button type="button" onClick={() => void handleDelete(meetingType.id)}>
+                Удалить
+              </button>
             </li>
           ))}
         </ul>
@@ -257,7 +274,12 @@ export default function AdminPage() {
         ) : (
           <ul className="slots" aria-label="Слоты дня">
             {daySlots.map((slot) => {
-              const durationMinutes = typeDurations.get(slot.meetingTypeId) ?? 0;
+              const durationMinutes =
+                slot.durationMinutes ?? typeDurations.get(slot.meetingTypeId) ?? 0;
+              const typeName =
+                slot.meetingTypeName ??
+                typeNames.get(slot.meetingTypeId) ??
+                'Тип встречи недоступен';
               const slotState = getSlotState(slot.startUtc, durationMinutes, nowMs);
               const classNames = ['slot'];
 
@@ -281,7 +303,7 @@ export default function AdminPage() {
                   data-booked={slot.booked ? 'true' : 'false'}
                 >
                   <time dateTime={slot.startUtc}>{formatTime(slot.startUtc)}</time>
-                  <span>{typeNames.get(slot.meetingTypeId) ?? 'Тип встречи недоступен'}</span>
+                  <span>{typeName}</span>
                   {slotState === 'past' ? (
                     <span className="slot__state">Прошедший</span>
                   ) : slotState === 'current' ? (

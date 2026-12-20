@@ -87,6 +87,8 @@ describe('owner day schedule API', () => {
       {
         id: freeSlot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T15:00:00.000Z',
         booked: false,
         guestName: null,
@@ -94,6 +96,8 @@ describe('owner day schedule API', () => {
       {
         id: bookedSlot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T16:00:00.000Z',
         booked: true,
         guestName: 'Иван',
@@ -117,6 +121,8 @@ describe('owner day schedule API', () => {
       {
         id: remainingSlot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T16:00:00.000Z',
         booked: false,
         guestName: null,
@@ -142,6 +148,8 @@ describe('owner day schedule API', () => {
       {
         id: slot.id,
         meetingTypeId: meetingType.id,
+        meetingTypeName: 'Консультация',
+        durationMinutes: 30,
         startUtc: '2027-01-05T15:00:00.000Z',
         booked: true,
         guestName: 'Иван',
