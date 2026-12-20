@@ -5,9 +5,9 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Layout (npm workspaces)
 
 - Root `package.json` declares workspaces `apps/*`; packages are `@call-calendar/backend` and `@call-calendar/frontend`. Root scripts only fan out via `npm run <script> --workspaces --if-present` — there is no root `build` or `format` script.
-- Backend entry: `apps/backend/src/index.ts` → `buildApp(db)` in `src/app.ts`. Route modules live in `src/routes/*.ts` and self-register via `register*Routes(app, db)`. Env config: `src/config.ts`; DB: `src/db.ts`. Only `GET /api/health` exists today.
-- Frontend (Next.js App Router) entry: `apps/frontend/src/app/layout.tsx` renders shared `Navigation`; pages are `app/page.tsx`, `app/admin/page.tsx`, `app/book/page.tsx` (placeholders). Shared nav: `src/components/navigation.tsx`; API helper: `src/lib/api.ts`. Path alias `@/*` → `./src/*`.
-- `README.md` and `requirements.md` are the product spec (owner/guest roles, 14-day horizon, US/Eastern 9–18, no auth). Domain logic is not implemented yet — this is a scaffold; implement against those docs. Docker packaging is required there but no `Dockerfile` exists yet.
+- Backend entry: `apps/backend/src/index.ts` → `buildApp(db)` in `src/app.ts`. Route modules live in `src/routes/*.ts` and self-register via `register*Routes(app, db)` (health, meeting types, slots, bookings). Env config: `src/config.ts`; DB: `src/db.ts`.
+- Frontend (Next.js App Router) entry: `apps/frontend/src/app/layout.tsx` renders shared `Navigation`; pages are `app/page.tsx`, `app/admin/page.tsx`, `app/book/page.tsx`. `/admin` and `/book` are async Server Components that read data via the server-only helper `src/lib/api.ts` (`fetch` with `cache: 'no-store'`), pass props to client components `src/components/admin-client.tsx` / `src/components/book-flow.tsx`, and mutate through Server Actions in `src/lib/actions.ts` (`revalidatePath('/book')` and `/admin`, errors via `useActionState`). Shared nav: `src/components/navigation.tsx`; API URL config: `src/lib/api-url.ts`; owner timezone/horizon: `src/lib/schedule.ts`, `src/lib/horizon.ts`; Luxon formatters: `src/lib/format.ts`; action state types: `src/lib/action-state.ts`. Path alias `@/*` → `./src/*`.
+- `README.md` and `requirements.md` are the product spec (owner/guest roles, 14-day horizon, US/Eastern 9–18, no auth). `Dockerfile` is a single multi-stage image running Next.js (:3000) and API (:3001) via `scripts/start.mjs`; `npm run build` then `npm start` runs the same production build locally.
 
 ## Setup / toolchain
 
@@ -19,15 +19,16 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Commands
 
 - `npm run dev` — starts both apps concurrently (frontend :3000, backend :3001). Single app: `npm run dev --workspace=apps/backend` (or `apps/frontend`).
+- `npm run build` — builds both workspaces (`dist/` and `.next/`); `npm start` — starts both production processes via `scripts/start.mjs`.
 - `npm run check` — canonical verification, ordered `lint → typecheck → test`; this is exactly what `.github/workflows/check.yml` runs on every push/tag. Run it before finishing.
 - `npm run lint` (ESLint + `prettier --check`), `npm run typecheck`, `npm test` — each fans out across workspaces.
 - Formatting is per-workspace only: `npm run format --workspace=apps/backend` (or `apps/frontend`). No root `format` script.
-- Single test file: `npm test --workspace=apps/backend -- test/health.test.ts` (frontend: `npm test --workspace=apps/frontend -- test/api.test.ts`). Vitest config: backend `environment: 'node'`, frontend `environment: 'jsdom'`; tests live in `test/**/*.test.{ts,tsx}`.
+- Single test file: `npm test --workspace=apps/backend -- test/health.test.ts` (frontend: `npm test --workspace=apps/frontend -- test/book-flow.test.tsx`). Vitest config: backend `environment: 'node'`, frontend `environment: 'jsdom'`; tests live in `test/**/*.test.{ts,tsx}`. Backend HTTP tests share helpers in `apps/backend/test/helpers.ts`; frontend tests are minimal component tests with props and mocked Server Actions (URL/horizon helpers have small unit tests), while API network contracts live in backend HTTP tests.
 
 ## Env / config
 
-- Backend (`apps/backend/src/config.ts`): `HOST` (default `127.0.0.1`), `PORT` (3001), `DATABASE_PATH` (`data/calendar.sqlite`).
-- Frontend (`apps/frontend/src/lib/api.ts`): `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`), normalized by `getApiUrl()`. `.env*` is gitignored except `.env.example` (none committed).
+- Backend (`apps/backend/src/config.ts`): `HOST` (default `127.0.0.1`), `PORT` (3001), `DATABASE_PATH` (`data/calendar.sqlite`), `OWNER_TIMEZONE` (`America/New_York`), `WORKING_HOURS_START` (`09:00`), `WORKING_HOURS_END` (`18:00`).
+- Frontend (`apps/frontend/src/lib/api-url.ts`): `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`), normalized by `getApiUrl()`. It is read on the server from `process.env` at request time (runtime env wins), with the build-time value baked via `next.config.ts` `env` as fallback; the browser never reads it and there is no window config script. `apps/frontend/src/lib/schedule.ts` also reads `OWNER_TIMEZONE` (`America/New_York` default) on the server for the guest horizon and owner-timezone display. `.env*` is gitignored except `.env.example` (none committed).
 
 ## Workflow / commits
 
@@ -39,6 +40,7 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Gotchas / do not break
 
 - `apps/frontend/AGENTS.md` is auto-generated by `next dev`: don't delete it, and don't leave it as an uncommitted change. Next.js 16 has breaking changes — read `apps/frontend/node_modules/next/dist/docs/` before writing frontend code (details in that file).
+- ADR 0003 is binding: client components must not `fetch` the API; reads happen in Server Components via `src/lib/api.ts` (`server-only`, `cache: 'no-store'`), mutations in Server Actions that revalidate `/book` and `/admin`. Use Luxon for all instant formatting and keep server-side owner-timezone calendar calculations out of client render code.
 - `next-env.d.ts` and `tsconfig.tsbuildinfo` are generated — don't hand-edit them.
 - `.github/workflows/hexlet-check.yml` is Hexlet's test harness: never delete or edit it, and don't rename the repo. `.github/workflows/check.yml` is the project's own check.
 - UI copy is Russian and tests assert exact Russian strings (e.g. nav labels) — keep new copy consistent.

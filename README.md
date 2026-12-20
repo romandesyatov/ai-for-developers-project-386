@@ -48,7 +48,7 @@ apps/backend    API на Node.js + TypeScript + Fastify + SQLite (node:sqlite)
 apps/frontend   интерфейс на Next.js (App Router) + TypeScript
 ```
 
-На текущем этапе каркас: бекенд отдаёт `GET /api/health`, фронтенд содержит стартовую страницу и страницы управления/записи с общей навигацией. Доменная логика (типы встреч, слоты, бронирование) реализуется следующими шагами.
+Сервис реализует MVP: владелец создаёт типы встреч и слоты, видит записи и удаляет свободные слоты; гость выбирает доступный тип встречи, день и свободный слот, указывает имя и записывается. API отдаёт `GET /api/health` для проверки состояния.
 
 ## Установка
 
@@ -69,10 +69,61 @@ npm run dev
 
 - Фронтенд: http://localhost:3000
 - Бекенд: http://localhost:3001/api/health
-- Адрес API для фронтенда переопределяется переменной `NEXT_PUBLIC_API_URL`
+- Адрес API для фронтенда переопределяется переменной `NEXT_PUBLIC_API_URL` (по умолчанию `http://localhost:3001`); её читает сервер Next.js (см. раздел ниже)
 - Порт бекенда — `PORT` (по умолчанию `3001`), файл SQLite — `DATABASE_PATH` (по умолчанию `data/calendar.sqlite`)
+- Часовой пояс владельца — `OWNER_TIMEZONE` (по умолчанию `America/New_York`), рабочие часы — `WORKING_HOURS_START` и `WORKING_HOURS_END` (по умолчанию `09:00` и `18:00`). `OWNER_TIMEZONE` читают оба сервиса: API считает календарные дни и горизонт, а сервер фронтенда — горизонт для гостя и отображение времени владельца
 
 Отдельный запуск: `npm run dev --workspace=apps/backend` и `npm run dev --workspace=apps/frontend`.
+
+### Производственный запуск без Docker
+
+```bash
+npm run build
+npm start
+```
+
+`npm start` запускает собранные бекенд (`dist/index.js`) и фронтенд (`next start`) одним процессом-супервизором и корректно останавливает оба при завершении.
+
+### Docker
+
+Один multi-stage образ Node.js 26 (`node:26.12.1-slim`, как в `.nvmrc`) собирает бекенд и фронтенд и запускает оба процесса: Next.js на порту `3000` и API на порту `3001`.
+
+```bash
+docker build -t call-calendar .
+docker run --rm \
+  -p 3000:3000 -p 3001:3001 \
+  -v call-calendar-data:/app/data \
+  call-calendar
+```
+
+После запуска доступны:
+- главная страница: http://localhost:3000
+- health-check API: http://localhost:3001/api/health
+- запись гостя: http://localhost:3000/book
+
+SQLite-база хранится в `/app/data/calendar.sqlite` (`DATABASE_PATH` внутри образа), поэтому каталог `/app/data` вынесен в volume `call-calendar-data`. Конфигурация расписания (`OWNER_TIMEZONE`, `WORKING_HOURS_START`, `WORKING_HOURS_END`) передаётся через `-e` при запуске контейнера; по умолчанию используются `America/New_York` и `09:00–18:00`.
+
+#### Адрес API (`NEXT_PUBLIC_API_URL`)
+
+Все чтения данных на фронтенде выполняют серверные компоненты, а изменения — Server Actions; и те и другие ходят в API напрямую с сервера Next.js через общий server-only хелпер (`cache: 'no-store'`). Браузер к API не обращается, поэтому адрес `NEXT_PUBLIC_API_URL` читается только на сервере. Его можно задать двумя способами:
+
+- **На этапе сборки** — `--build-arg` фиксирует значение по умолчанию в серверной сборке Next.js:
+
+  ```bash
+  docker build --build-arg NEXT_PUBLIC_API_URL=https://api.example.com -t call-calendar .
+  ```
+
+- **На этапе запуска** — сервер Next.js при каждом запросе читает `NEXT_PUBLIC_API_URL` из окружения контейнера; это значение имеет приоритет над собранным в бандл и не требует пересборки образа:
+
+  ```bash
+  docker run --rm \
+    -p 3000:3000 -p 3001:3001 \
+    -e NEXT_PUBLIC_API_URL=https://api.example.com \
+    -v call-calendar-data:/app/data \
+    call-calendar
+  ```
+
+Если переменная не задана ни при сборке, ни при запуске, используется локальный адрес по умолчанию `http://localhost:3001` (подходит при публикации порта `3001` на локальной машине). В локальной разработке и при `npm start` сервер Next.js также читает `NEXT_PUBLIC_API_URL` из окружения процесса.
 
 ## Проверки
 
