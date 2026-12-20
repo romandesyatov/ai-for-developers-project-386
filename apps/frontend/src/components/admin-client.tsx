@@ -11,6 +11,7 @@ import {
 } from '@/lib/actions';
 import type { BookingOverview, MeetingType, SlotListItem } from '@/lib/api';
 import { formatOwnerDateTime, formatOwnerTime, getSlotState } from '@/lib/format';
+import { isOwnerCalendarDay } from '@/lib/horizon';
 
 interface AdminClientProps {
   meetingTypes: MeetingType[];
@@ -62,6 +63,13 @@ export const AdminClient = ({
   );
   const [slotState, slotFormAction] = useActionState(createSlotAction, initialAdminActionState);
   const [slotMeetingTypeId, setSlotMeetingTypeId] = useState('');
+  const [dayInput, setDayInput] = useState(selectedDay ?? '');
+  const [prevSelectedDay, setPrevSelectedDay] = useState(selectedDay);
+
+  if (selectedDay !== prevSelectedDay) {
+    setPrevSelectedDay(selectedDay);
+    setDayInput(selectedDay ?? '');
+  }
 
   const selectedSlotTypeId = meetingTypes.some(
     (meetingType) => String(meetingType.id) === slotMeetingTypeId,
@@ -70,14 +78,20 @@ export const AdminClient = ({
     : '';
 
   const handleDayChange = (value: string) => {
-    const params = new URLSearchParams();
+    setDayInput(value);
 
-    if (value !== '') {
-      params.set('day', value);
+    if (value === '') {
+      router.push('/admin');
+      return;
     }
 
-    const query = params.toString();
-    router.push(query === '' ? '/admin' : `/admin?${query}`);
+    if (!isOwnerCalendarDay(value)) {
+      return;
+    }
+
+    const params = new URLSearchParams();
+    params.set('day', value);
+    router.push(`/admin?${params.toString()}`);
   };
 
   return (
@@ -147,7 +161,7 @@ export const AdminClient = ({
             id="schedule-day"
             name="scheduleDay"
             type="date"
-            value={selectedDay ?? ''}
+            value={dayInput}
             onChange={(event) => handleDayChange(event.target.value)}
           />
         </div>
