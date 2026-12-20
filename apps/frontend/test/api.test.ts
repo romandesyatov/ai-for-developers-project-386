@@ -4,6 +4,7 @@ import {
   createMeetingType,
   createSlot,
   deleteMeetingType,
+  deleteSlot,
   fetchAvailableMeetingTypes,
   fetchMeetingTypes,
   fetchSlots,
@@ -163,6 +164,38 @@ describe('slots API client', () => {
         message: 'Слот должен полностью укладываться в рабочие часы владельца',
       },
     );
+  });
+
+  it('deletes a free slot', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 204,
+      json: async () => {
+        throw new Error('No content');
+      },
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteSlot(3)).resolves.toBeUndefined();
+    expect(fetchMock).toHaveBeenCalledWith('http://localhost:3001/api/slots/3', {
+      method: 'DELETE',
+    });
+  });
+
+  it('surfaces the API message when deleting a booked slot fails', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({
+        error: { code: 'SLOT_BOOKED', message: 'Нельзя удалить занятый слот' },
+      }),
+    } as unknown as Response);
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(deleteSlot(3)).rejects.toMatchObject({
+      code: 'SLOT_BOOKED',
+      message: 'Нельзя удалить занятый слот',
+    });
   });
 });
 
