@@ -468,6 +468,71 @@ describe('AdminClient', () => {
     expect(navigation.push).toHaveBeenLastCalledWith('/admin');
   });
 
+  it('keeps partial date segments in the day input without navigating until the date is complete', () => {
+    const { rerender } = render(<AdminClient {...baseProps} />);
+    const dayInput = screen.getByLabelText('День') as HTMLInputElement;
+
+    for (const partial of ['0002-12-22', '0020-12-22', '0202-12-22']) {
+      fireEvent.change(dayInput, { target: { value: partial } });
+      expect(navigation.push).not.toHaveBeenCalled();
+      expect(dayInput.value).toBe(partial);
+    }
+    expect(screen.getByText('Выберите день, чтобы посмотреть расписание.')).toBeTruthy();
+
+    fireEvent.change(dayInput, { target: { value: '2027-01-05' } });
+    expect(navigation.push).toHaveBeenCalledTimes(1);
+    expect(navigation.push).toHaveBeenCalledWith('/admin?day=2027-01-05');
+    expect(dayInput.value).toBe('2027-01-05');
+
+    rerender(
+      <AdminClient
+        {...baseProps}
+        selectedDay="2027-01-05"
+        daySlots={[
+          {
+            id: 10,
+            meetingTypeId: 1,
+            meetingTypeName: 'Консультация',
+            durationMinutes: 30,
+            startUtc: '2027-01-05T15:00:00.000Z',
+            booked: false,
+            guestName: null,
+          },
+        ]}
+      />,
+    );
+    expect(within(slotList()).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('clears the day input and returns to the empty schedule state', () => {
+    const { rerender } = render(
+      <AdminClient
+        {...baseProps}
+        selectedDay="2027-01-05"
+        daySlots={[
+          {
+            id: 10,
+            meetingTypeId: 1,
+            meetingTypeName: 'Консультация',
+            durationMinutes: 30,
+            startUtc: '2027-01-05T15:00:00.000Z',
+            booked: false,
+            guestName: null,
+          },
+        ]}
+      />,
+    );
+    const dayInput = screen.getByLabelText('День') as HTMLInputElement;
+    expect(dayInput.value).toBe('2027-01-05');
+
+    fireEvent.change(dayInput, { target: { value: '' } });
+    expect(navigation.push).toHaveBeenCalledWith('/admin');
+    expect(dayInput.value).toBe('');
+
+    rerender(<AdminClient {...baseProps} selectedDay={null} daySlots={[]} />);
+    expect(screen.getByText('Выберите день, чтобы посмотреть расписание.')).toBeTruthy();
+  });
+
   it('deletes a free slot through the server action and shows the refreshed day', async () => {
     actions.deleteSlotAction.mockResolvedValue({ status: 'success' });
     const firstSlot = {
