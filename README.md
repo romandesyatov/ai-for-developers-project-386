@@ -50,9 +50,14 @@
 ## Структура проекта
 
 ```
+api             TypeSpec-описание API и сгенерированный OpenAPI (api/openapi.json)
 apps/backend    API на Node.js + TypeScript + Fastify + SQLite (node:sqlite)
-apps/frontend   интерфейс на Next.js (App Router) + TypeScript
+apps/frontend   интерфейс на Next.js (App Router) + TypeScript и сгенерированный SDK
 ```
+
+Контракт API описывается в `api/main.tsp`. Команда `npm run api:generate` пересобирает `api/openapi.json` и TypeScript SDK в `apps/frontend/src/generated/api-client`; `npm run api:check` проверяет, что закоммиченные артефакты актуальны (это также выполняется в CI).
+
+Подробнее о TypeSpec, OpenAPI, генерации SDK и проверке актуальности — в [docs/SDK.md](docs/SDK.md).
 
 Сервис реализует MVP: владелец создаёт типы встреч и слоты, видит записи и удаляет свободные слоты; гость выбирает доступный тип встречи, день и свободный слот, указывает имя и записывается. API отдаёт `GET /api/health` для проверки состояния.
 
@@ -134,10 +139,12 @@ SQLite-база хранится в `/app/data/calendar.sqlite` (`DATABASE_PATH`
 ## Проверки
 
 ```bash
-npm run lint       # ESLint + Prettier во всех пакетах
-npm run typecheck  # TypeScript во всех пакетах
-npm test           # Vitest во всех пакетах
-npm run check      # все проверки одной командой
+npm run api:generate  # TypeSpec -> OpenAPI + TypeScript SDK
+npm run api:check     # проверить актуальность сгенерированных артефактов
+npm run lint          # ESLint + Prettier во всех пакетах
+npm run typecheck     # TypeScript во всех пакетах
+npm test              # Vitest во всех пакетах
+npm run check         # все проверки одной командой
 ```
 
 `npm run check` — единая команда: она выполняется локально и в GitHub Actions (`.github/workflows/check.yml`) на каждый push. Workflow `hexlet-check.yml` используется Хекслетом и не изменяется.

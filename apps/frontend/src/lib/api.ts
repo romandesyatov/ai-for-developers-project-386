@@ -1,63 +1,35 @@
 import 'server-only';
+import {
+  ApiClient,
+  type Booking,
+  type BookingOverview,
+  type CreateBookingInput,
+  type CreateMeetingTypeInput,
+  type CreateSlotInput,
+  type CreatedSlot,
+  type ErrorResponse,
+  type MeetingType,
+  type SlotListItem,
+} from '@/generated/api-client/src/index';
 import { getApiUrl } from './api-url';
 
-const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запрос';
-
-export interface MeetingType {
-  id: number;
-  name: string;
-  description: string;
-  durationMinutes: number;
-}
-
-export interface CreateMeetingTypeInput {
-  name: string;
-  description: string;
-  durationMinutes: number;
-}
-
-export interface SlotListItem {
-  id: number;
-  meetingTypeId: number;
-  meetingTypeName: string;
-  durationMinutes: number;
-  startUtc: string;
-  booked: boolean;
-  guestName: string | null;
-}
-
-export interface CreatedSlot {
-  id: number;
-  meetingTypeId: number;
-  startUtc: string;
-}
-
-export interface CreateSlotInput {
-  meetingTypeId: number;
-  start: string;
-}
+export type {
+  Booking,
+  BookingOverview,
+  CreateBookingInput,
+  CreateMeetingTypeInput,
+  CreateSlotInput,
+  CreatedSlot,
+  MeetingType,
+  SlotListItem,
+};
 
 export interface FetchSlotsOptions {
   meetingTypeId?: number;
   availableOnly?: boolean;
 }
 
-export interface Booking {
-  id: number;
-  slotId: number;
-  guestName: string;
-}
-
-export interface CreateBookingInput {
-  slotId: number;
-  guestName: string;
-}
-
-export interface BookingOverview extends Booking {
-  meetingTypeId: number;
-  meetingTypeName: string;
-  startUtc: string;
-}
+const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запрос';
 
 export class ApiError extends Error {
   readonly code: string;
@@ -69,116 +41,83 @@ export class ApiError extends Error {
   }
 }
 
-const toApiError = async (response: Response): Promise<ApiError> => {
-  try {
-    const payload = (await response.json()) as {
-      error?: { code?: unknown; message?: unknown };
-    };
-    const code = typeof payload.error?.code === 'string' ? payload.error.code : 'UNKNOWN_ERROR';
+const isErrorResponse = (value: unknown): value is ErrorResponse =>
+  typeof value === 'object' && value !== null && 'error' in value;
+
+const toApiError = (error: unknown): ApiError => {
+  if (error instanceof ApiError) {
+    return error;
+  }
+
+  const candidate = error as { response?: unknown; body?: unknown };
+  if (candidate !== null && typeof candidate === 'object' && candidate.response !== undefined) {
+    const payload = candidate.body as { error?: { code?: unknown; message?: unknown } } | undefined;
+    const code = typeof payload?.error?.code === 'string' ? payload.error.code : 'UNKNOWN_ERROR';
     const message =
-      typeof payload.error?.message === 'string' && payload.error.message !== ''
+      typeof payload?.error?.message === 'string' && payload.error.message !== ''
         ? payload.error.message
         : FALLBACK_ERROR_MESSAGE;
 
     return new ApiError(code, message);
-  } catch {
-    return new ApiError('UNKNOWN_ERROR', FALLBACK_ERROR_MESSAGE);
   }
+
+  return new ApiError('NETWORK_ERROR', 'Не удалось связаться с сервером');
 };
 
-const request = async (path: string, init?: RequestInit): Promise<Response> => {
+const unwrap = <T>(result: T | ErrorResponse): T => {
+  if (isErrorResponse(result)) {
+    throw new ApiError(result.error.code, result.error.message);
+  }
+
+  return result;
+};
+
+const withClient = async <T>(operation: (client: ApiClient) => Promise<T>): Promise<T> => {
+  const client = new ApiClient({
+    endpoint: getApiUrl(),
+    allowInsecureConnection: true,
+  });
+
   try {
-    return await fetch(getApiUrl(path), { ...init, cache: 'no-store' });
-  } catch {
-    throw new ApiError('NETWORK_ERROR', 'Не удалось связаться с сервером');
+    return await operation(client);
+  } catch (error) {
+    throw toApiError(error);
   }
 };
 
-const expectOk = async (response: Response): Promise<Response> => {
-  if (!response.ok) {
-    throw await toApiError(response);
-  }
+export const fetchMeetingTypes = (): Promise<MeetingType[]> =>
+  withClient(async (client) => unwrap(await client.listMeetingTypes()));
 
-  return response;
-};
+export const createMeetingType = (input: CreateMeetingTypeInput): Promise<MeetingType> =>
+  withClient(async (client) => unwrap(await client.createMeetingType(input)));
 
-export const fetchMeetingTypes = async (): Promise<MeetingType[]> => {
-  const response = await expectOk(await request('/api/meeting-types'));
+export const deleteMeetingType = (id: number): Promise<void> =>
+  withClient(async (client) => unwrap(await client.deleteMeetingType(id)));
 
-  return (await response.json()) as MeetingType[];
-};
+export const createSlot = (input: CreateSlotInput): Promise<CreatedSlot> =>
+  withClient(async (client) => unwrap(await client.createSlot(input)));
 
-export const createMeetingType = async (input: CreateMeetingTypeInput): Promise<MeetingType> => {
-  const response = await expectOk(
-    await request('/api/meeting-types', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    }),
-  );
+export const deleteSlot = (slotId: number): Promise<void> =>
+  withClient(async (client) => unwrap(await client.deleteSlot(slotId)));
 
-  return (await response.json()) as MeetingType;
-};
+export const fetchAvailableMeetingTypes = (): Promise<MeetingType[]> =>
+  withClient(async (client) => unwrap(await client.listMeetingTypes({ available: true })));
 
-export const deleteMeetingType = async (id: number): Promise<void> => {
-  await expectOk(await request(`/api/meeting-types/${id}`, { method: 'DELETE' }));
-};
-
-export const createSlot = async (input: CreateSlotInput): Promise<CreatedSlot> => {
-  const response = await expectOk(
-    await request('/api/slots', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    }),
-  );
-
-  return (await response.json()) as CreatedSlot;
-};
-
-export const deleteSlot = async (slotId: number): Promise<void> => {
-  await expectOk(await request(`/api/slots/${slotId}`, { method: 'DELETE' }));
-};
-
-export const fetchAvailableMeetingTypes = async (): Promise<MeetingType[]> => {
-  const response = await expectOk(await request('/api/meeting-types?available=true'));
-
-  return (await response.json()) as MeetingType[];
-};
-
-export const fetchSlots = async (
+export const fetchSlots = (
   date: string,
   options: FetchSlotsOptions = {},
-): Promise<SlotListItem[]> => {
-  const params = new URLSearchParams({ date });
-
-  if (options.meetingTypeId !== undefined) {
-    params.set('meetingTypeId', String(options.meetingTypeId));
-  }
-
-  if (options.availableOnly) {
-    params.set('available', 'true');
-  }
-
-  const response = await expectOk(await request(`/api/slots?${params.toString()}`));
-
-  return (await response.json()) as SlotListItem[];
-};
-
-export const fetchBookings = async (): Promise<BookingOverview[]> => {
-  const response = await expectOk(await request('/api/bookings'));
-
-  return (await response.json()) as BookingOverview[];
-};
-
-export const createBooking = async (input: CreateBookingInput): Promise<Booking> => {
-  const response = await expectOk(
-    await request('/api/bookings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(input),
-    }),
+): Promise<SlotListItem[]> =>
+  withClient(async (client) =>
+    unwrap(
+      await client.listSlots(date, {
+        meetingTypeId: options.meetingTypeId,
+        available: options.availableOnly === true ? true : undefined,
+      }),
+    ),
   );
 
-  return (await response.json()) as Booking;
-};
+export const fetchBookings = (): Promise<BookingOverview[]> =>
+  withClient(async (client) => unwrap(await client.listBookings()));
+
+export const createBooking = (input: CreateBookingInput): Promise<Booking> =>
+  withClient(async (client) => unwrap(await client.createBooking(input)));

@@ -18,9 +18,16 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && node --test scripts/start-config.test.mjs",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "api:generate": "node scripts/api-generate.mjs",
+    "api:check": "node scripts/api-check.mjs",
+    "check": "npm run api:check && npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {
+    "@typespec/compiler": "1.19.0",
+    "@typespec/http": "1.19.0",
+    "@typespec/http-client-js": "0.16.5",
+    "@typespec/openapi3": "1.19.0",
+    "@typespec/rest": "0.89.0",
     "concurrently": "10.1.0",
     "prettier": "3.10.3"
   },
