@@ -48,6 +48,6 @@ COPY --from=builder /app/apps/frontend/.next ./apps/frontend/.next
 RUN mkdir -p /app/data && chown -R node:node /app/data /app/apps/frontend/.next
 
 USER node
-EXPOSE 3000 3001
+EXPOSE 3000
 
 CMD ["node", "scripts/start.mjs"]
