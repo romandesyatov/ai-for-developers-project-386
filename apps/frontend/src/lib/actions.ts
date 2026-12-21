@@ -1,7 +1,11 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import type { AdminActionState, BookingActionState } from '@/lib/action-state';
+import type {
+  AdminActionState,
+  BookingActionState,
+  CreateSlotActionState,
+} from '@/lib/action-state';
 import {
   ApiError,
   createBooking,
@@ -51,17 +55,17 @@ export const deleteMeetingTypeAction = async (
 };
 
 export const createSlotAction = async (
-  _previousState: AdminActionState,
+  _previousState: CreateSlotActionState,
   formData: FormData,
-): Promise<AdminActionState> => {
+): Promise<CreateSlotActionState> => {
   const meetingTypeId = Number(formData.get('meetingTypeId') ?? '');
   const date = String(formData.get('date') ?? '');
   const time = String(formData.get('time') ?? '');
 
   try {
-    await createSlot({ meetingTypeId, start: `${date}T${time}` });
+    const slot = await createSlot({ meetingTypeId, start: `${date}T${time}` });
     revalidateSchedule();
-    return { status: 'success' };
+    return { status: 'success', slot };
   } catch (error) {
     return { status: 'error', message: errorMessage(error, 'Не удалось создать слот') };
   }
