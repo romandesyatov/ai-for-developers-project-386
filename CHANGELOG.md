@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.2.1...v0.3.0) (2026-12-21)
+
+
+### Features
+
+* add meeting type description across api and ui ([#58](https://github.com/romandesyatov/ai-for-developers-project-386/issues/58)) ([791b71c](https://github.com/romandesyatov/ai-for-developers-project-386/commit/791b71c1efb35f4e57094119a0ab61b320bb0164))
+* add meeting type description across api and ui ([#58](https://github.com/romandesyatov/ai-for-developers-project-386/issues/58)) ([e88ed2b](https://github.com/romandesyatov/ai-for-developers-project-386/commit/e88ed2b5a55242e0bdf975ab2ba3f3d779e33b82))
+* **api:** add TypeSpec contract and SDK generation ([#61](https://github.com/romandesyatov/ai-for-developers-project-386/issues/61)) ([ad34cc4](https://github.com/romandesyatov/ai-for-developers-project-386/commit/ad34cc4701a265389858b879980f95384360c7de))
+* **api:** add TypeSpec contract, OpenAPI and generated SDK ([32c2213](https://github.com/romandesyatov/ai-for-developers-project-386/commit/32c221383535da5e88cccdc6b068466e6b7dae24))
+* **frontend:** use generated API client ([#61](https://github.com/romandesyatov/ai-for-developers-project-386/issues/61)) ([c3d28f6](https://github.com/romandesyatov/ai-for-developers-project-386/commit/c3d28f6ef69b6c172f0507d763b4c06cc49488bd))
+
 ## [0.2.1](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.2.0...v0.2.1) (2026-12-21)
 
 
