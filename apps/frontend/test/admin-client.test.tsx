@@ -53,13 +53,18 @@ describe('AdminClient', () => {
     cleanup();
   });
 
-  it('shows the name and duration of each meeting type', () => {
+  it('shows the name, duration and description of each meeting type', () => {
     render(
       <AdminClient
         {...baseProps}
         meetingTypes={[
-          { id: 1, name: 'Консультация', durationMinutes: 30 },
-          { id: 2, name: 'Созвон с командой', durationMinutes: 60 },
+          {
+            id: 1,
+            name: 'Консультация',
+            description: 'Разберём задачу и наметим план',
+            durationMinutes: 30,
+          },
+          { id: 2, name: 'Созвон с командой', description: '', durationMinutes: 60 },
         ]}
       />,
     );
@@ -69,6 +74,7 @@ describe('AdminClient', () => {
     expect(items).toHaveLength(2);
     expect(items[0]?.textContent).toContain('Консультация');
     expect(items[0]?.textContent).toContain('30 мин');
+    expect(items[0]?.textContent).toContain('Разберём задачу и наметим план');
     expect(items[1]?.textContent).toContain('Созвон с командой');
     expect(items[1]?.textContent).toContain('60 мин');
     expect(screen.getByText('Записей пока нет.')).toBeTruthy();
@@ -86,6 +92,9 @@ describe('AdminClient', () => {
     const { rerender } = render(<AdminClient {...baseProps} />);
 
     fireEvent.change(screen.getByLabelText('Название'), { target: { value: 'Разбор задачи' } });
+    fireEvent.change(screen.getByLabelText('Описание'), {
+      target: { value: 'Пройдёмся по коду и обсудим вопросы' },
+    });
     fireEvent.change(screen.getByLabelText('Длительность, минут'), { target: { value: '45' } });
     fireEvent.click(screen.getByRole('button', { name: 'Создать тип встречи' }));
 
@@ -93,15 +102,28 @@ describe('AdminClient', () => {
       expect(actions.createMeetingTypeAction).toHaveBeenCalledTimes(1);
     });
     const [, formData] = actions.createMeetingTypeAction.mock.calls[0] as [unknown, FormData];
-    expect(formValues(formData)).toEqual({ name: 'Разбор задачи', durationMinutes: '45' });
+    expect(formValues(formData)).toEqual({
+      name: 'Разбор задачи',
+      description: 'Пройдёмся по коду и обсудим вопросы',
+      durationMinutes: '45',
+    });
 
     rerender(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Разбор задачи', durationMinutes: 45 }]}
+        meetingTypes={[
+          {
+            id: 1,
+            name: 'Разбор задачи',
+            description: 'Пройдёмся по коду и обсудим вопросы',
+            durationMinutes: 45,
+          },
+        ]}
       />,
     );
-    expect(screen.getByRole('listitem').textContent).toContain('Разбор задачи — 45 мин');
+    const item = screen.getByRole('listitem');
+    expect(item.textContent).toContain('Разбор задачи — 45 мин');
+    expect(item.textContent).toContain('Пройдёмся по коду и обсудим вопросы');
   });
 
   it('shows the validation error message returned by the create meeting type action', async () => {
@@ -120,7 +142,7 @@ describe('AdminClient', () => {
       status: 'success',
       slot: { id: 10, meetingTypeId: 1, startUtc: '2027-01-05T15:17:00.000Z' },
     });
-    const meetingTypes = [{ id: 1, name: 'Консультация', durationMinutes: 45 }];
+    const meetingTypes = [{ id: 1, name: 'Консультация', description: '', durationMinutes: 45 }];
     const { rerender } = render(<AdminClient {...baseProps} meetingTypes={meetingTypes} />);
 
     fireEvent.change(screen.getByLabelText('Тип встречи'), { target: { value: '1' } });
@@ -166,7 +188,7 @@ describe('AdminClient', () => {
     render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 45 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 45 }]}
       />,
     );
 
@@ -179,8 +201,8 @@ describe('AdminClient', () => {
   it('deletes a meeting type and removes it from the selector after the server refreshes props', async () => {
     actions.deleteMeetingTypeAction.mockResolvedValue({ status: 'success' });
     const meetingTypes = [
-      { id: 1, name: 'Консультация', durationMinutes: 30 },
-      { id: 2, name: 'Созвон с командой', durationMinutes: 60 },
+      { id: 1, name: 'Консультация', description: '', durationMinutes: 30 },
+      { id: 2, name: 'Созвон с командой', description: '', durationMinutes: 60 },
     ];
     const { rerender } = render(<AdminClient {...baseProps} meetingTypes={meetingTypes} />);
     fireEvent.change(screen.getByLabelText('Тип встречи'), { target: { value: '1' } });
@@ -199,7 +221,7 @@ describe('AdminClient', () => {
     rerender(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 2, name: 'Созвон с командой', durationMinutes: 60 }]}
+        meetingTypes={[{ id: 2, name: 'Созвон с командой', description: '', durationMinutes: 60 }]}
       />,
     );
     expect(screen.getByRole('listitem').textContent).toContain('Созвон с командой');
@@ -210,7 +232,7 @@ describe('AdminClient', () => {
 
   it('removes free slots of an archived type from the day schedule after refresh while keeping a booked slot', async () => {
     actions.deleteMeetingTypeAction.mockResolvedValue({ status: 'success' });
-    const meetingType = { id: 1, name: 'Консультация', durationMinutes: 45 };
+    const meetingType = { id: 1, name: 'Консультация', description: '', durationMinutes: 45 };
     const freeSlot = {
       id: 10,
       meetingTypeId: 1,
@@ -270,7 +292,7 @@ describe('AdminClient', () => {
     render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 30 }]}
       />,
     );
 
@@ -326,7 +348,7 @@ describe('AdminClient', () => {
     render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 30 }]}
         selectedDay="2027-01-05"
         daySlots={[
           {
@@ -418,7 +440,7 @@ describe('AdminClient', () => {
     render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 2, name: 'Созвон', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 2, name: 'Созвон', description: '', durationMinutes: 30 }]}
         selectedDay="2027-01-05"
         daySlots={[
           {
@@ -559,7 +581,7 @@ describe('AdminClient', () => {
     const { rerender } = render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 30 }]}
         selectedDay="2027-01-05"
         daySlots={[firstSlot, secondSlot]}
       />,
@@ -577,7 +599,7 @@ describe('AdminClient', () => {
     rerender(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 30 }]}
         selectedDay="2027-01-05"
         daySlots={[secondSlot]}
       />,
@@ -596,7 +618,7 @@ describe('AdminClient', () => {
     render(
       <AdminClient
         {...baseProps}
-        meetingTypes={[{ id: 1, name: 'Консультация', durationMinutes: 30 }]}
+        meetingTypes={[{ id: 1, name: 'Консультация', description: '', durationMinutes: 30 }]}
         selectedDay="2027-01-05"
         daySlots={[
           {

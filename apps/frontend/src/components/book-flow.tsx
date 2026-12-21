@@ -110,6 +110,7 @@ export const BookFlow = ({
                   <button type="button" onClick={() => handleSelectType(meetingType)}>
                     {meetingType.name} — {meetingType.durationMinutes} мин
                   </button>
+                  {meetingType.description !== '' ? <p>{meetingType.description}</p> : null}
                 </li>
               ))}
             </ul>
@@ -119,6 +120,7 @@ export const BookFlow = ({
         <>
           <h2>{selectedType.name}</h2>
           <p>{selectedType.durationMinutes} мин</p>
+          {selectedType.description !== '' ? <p>{selectedType.description}</p> : null}
           <button type="button" onClick={handleResetType}>
             Выбрать другой тип встречи
           </button>

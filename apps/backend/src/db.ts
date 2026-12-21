@@ -9,6 +9,7 @@ const initializeSchema = (db: Database): void => {
     CREATE TABLE IF NOT EXISTS meeting_types (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       name TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
       duration_minutes INTEGER NOT NULL CHECK (duration_minutes > 0),
       archived INTEGER NOT NULL DEFAULT 0
     );
@@ -26,6 +27,14 @@ const initializeSchema = (db: Database): void => {
       created_at TEXT NOT NULL
     );
   `);
+
+  const meetingTypeColumns = db.prepare('PRAGMA table_info(meeting_types)').all() as unknown as {
+    name: string;
+  }[];
+
+  if (!meetingTypeColumns.some((column) => column.name === 'description')) {
+    db.exec("ALTER TABLE meeting_types ADD COLUMN description TEXT NOT NULL DEFAULT ''");
+  }
 };
 
 export const createDatabase = (path: string): Database => {

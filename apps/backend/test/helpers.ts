@@ -8,6 +8,7 @@ import { createDatabase } from '../src/db.js';
 export interface MeetingType {
   id: number;
   name: string;
+  description: string;
   durationMinutes: number;
 }
 
@@ -63,11 +64,12 @@ export const createMeetingType = async (
   app: FastifyInstance,
   name: string,
   durationMinutes: number,
+  description = '',
 ): Promise<MeetingType> => {
   const response = await app.inject({
     method: 'POST',
     url: '/api/meeting-types',
-    payload: { name, durationMinutes },
+    payload: { name, description, durationMinutes },
   });
   expect(response.statusCode).toBe(201);
   return response.json() as MeetingType;
