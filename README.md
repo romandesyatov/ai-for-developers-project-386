@@ -57,6 +57,8 @@ apps/frontend   интерфейс на Next.js (App Router) + TypeScript и с�
 
 Контракт API описывается в `api/main.tsp`. Команда `npm run api:generate` пересобирает `api/openapi.json` и TypeScript SDK в `apps/frontend/src/generated/api-client`; `npm run api:check` проверяет, что закоммиченные артефакты актуальны (это также выполняется в CI).
 
+Подробнее о TypeSpec, OpenAPI, генерации SDK и проверке актуальности — в [docs/SDK.md](docs/SDK.md).
+
 Сервис реализует MVP: владелец создаёт типы встреч и слоты, видит записи и удаляет свободные слоты; гость выбирает доступный тип встречи, день и свободный слот, указывает имя и записывается. API отдаёт `GET /api/health` для проверки состояния.
 
 ## Установка
