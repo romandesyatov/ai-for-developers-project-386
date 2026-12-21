@@ -1,0 +1,15 @@
+emit:
+  - '@typespec/openapi3'
+  - '@typespec/http-client-js'
+
+options:
+  '@typespec/openapi3':
+    emitter-output-dir: '{project-root}'
+    file-type: json
+    output-file: openapi.json
+    openapi-versions:
+      - '3.1.0'
+    seal-object-schemas: true
+  '@typespec/http-client-js':
+    emitter-output-dir: '{project-root}/../apps/frontend/src/generated/api-client'
+    package-name: '@call-calendar/api-client'
