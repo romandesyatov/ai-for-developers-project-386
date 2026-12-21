@@ -113,6 +113,10 @@ export const AdminClient = ({
           <input id="meeting-type-name" name="name" />
         </div>
         <div>
+          <label htmlFor="meeting-type-description">Описание</label>
+          <textarea id="meeting-type-description" name="description" maxLength={500} />
+        </div>
+        <div>
           <label htmlFor="meeting-type-duration">Длительность, минут</label>
           <input id="meeting-type-duration" name="durationMinutes" type="number" />
         </div>
@@ -127,6 +131,7 @@ export const AdminClient = ({
           {meetingTypes.map((meetingType) => (
             <li key={meetingType.id}>
               {meetingType.name} — {meetingType.durationMinutes} мин{' '}
+              {meetingType.description !== '' ? <p>{meetingType.description}</p> : null}
               <DeleteMeetingTypeForm id={meetingType.id} />
             </li>
           ))}

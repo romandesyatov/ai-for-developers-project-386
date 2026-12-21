@@ -8,6 +8,7 @@ import { calendarDayNumber, HORIZON_DAYS } from '../time.js';
 interface MeetingTypeRow {
   id: number;
   name: string;
+  description: string;
   duration_minutes: number;
 }
 
@@ -18,17 +19,22 @@ interface AvailableMeetingTypeRow extends MeetingTypeRow {
 interface MeetingTypeResponse {
   id: number;
   name: string;
+  description: string;
   durationMinutes: number;
 }
 
 interface MeetingTypeInput {
   name: string;
+  description: string;
   durationMinutes: number;
 }
+
+const DESCRIPTION_MAX_LENGTH = 500;
 
 const toResponse = (row: MeetingTypeRow): MeetingTypeResponse => ({
   id: row.id,
   name: row.name,
+  description: row.description,
   durationMinutes: row.duration_minutes,
 });
 
@@ -39,7 +45,7 @@ const parseInput = (body: unknown): ParseResult<MeetingTypeInput> => {
     return object;
   }
 
-  const { name, durationMinutes } = object.value;
+  const { name, durationMinutes, description } = object.value;
 
   if (typeof name !== 'string' || name.trim() === '') {
     return invalid('INVALID_NAME', 'Название типа встречи не может быть пустым');
@@ -53,7 +59,23 @@ const parseInput = (body: unknown): ParseResult<MeetingTypeInput> => {
     return invalid('INVALID_DURATION', 'Длительность должна быть положительным целым числом минут');
   }
 
-  return { ok: true, value: { name: name.trim(), durationMinutes } };
+  if (description !== undefined && typeof description !== 'string') {
+    return invalid('INVALID_DESCRIPTION', 'Описание должно быть строкой');
+  }
+
+  const trimmedDescription = (description ?? '').trim();
+
+  if (trimmedDescription.length > DESCRIPTION_MAX_LENGTH) {
+    return invalid(
+      'INVALID_DESCRIPTION',
+      `Описание не должно превышать ${DESCRIPTION_MAX_LENGTH} символов`,
+    );
+  }
+
+  return {
+    ok: true,
+    value: { name: name.trim(), description: trimmedDescription, durationMinutes },
+  };
 };
 
 export const registerMeetingTypesRoutes = (
@@ -68,7 +90,7 @@ export const registerMeetingTypesRoutes = (
     if (availableOnly) {
       const rows = db
         .prepare(
-          `SELECT mt.id, mt.name, mt.duration_minutes, s.start_utc
+          `SELECT mt.id, mt.name, mt.description, mt.duration_minutes, s.start_utc
            FROM meeting_types mt
            JOIN slots s ON s.type_id = mt.id
            LEFT JOIN bookings b ON b.slot_id = s.id
@@ -101,7 +123,7 @@ export const registerMeetingTypesRoutes = (
 
     const rows = db
       .prepare(
-        'SELECT id, name, duration_minutes FROM meeting_types WHERE archived = 0 ORDER BY id',
+        'SELECT id, name, description, duration_minutes FROM meeting_types WHERE archived = 0 ORDER BY id',
       )
       .all() as unknown as MeetingTypeRow[];
 
@@ -151,14 +173,15 @@ export const registerMeetingTypesRoutes = (
       return reply.code(400).send(errorBody(parsed.error.code, parsed.error.message));
     }
 
-    const { name, durationMinutes } = parsed.value;
+    const { name, description, durationMinutes } = parsed.value;
     const result = db
-      .prepare('INSERT INTO meeting_types (name, duration_minutes) VALUES (?, ?)')
-      .run(name, durationMinutes);
+      .prepare('INSERT INTO meeting_types (name, description, duration_minutes) VALUES (?, ?, ?)')
+      .run(name, description, durationMinutes);
 
     const created: MeetingTypeResponse = {
       id: Number(result.lastInsertRowid),
       name,
+      description,
       durationMinutes,
     };
 

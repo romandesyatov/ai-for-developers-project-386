@@ -6,11 +6,13 @@ const FALLBACK_ERROR_MESSAGE = 'Не удалось выполнить запр�
 export interface MeetingType {
   id: number;
   name: string;
+  description: string;
   durationMinutes: number;
 }
 
 export interface CreateMeetingTypeInput {
   name: string;
+  description: string;
   durationMinutes: number;
 }
 

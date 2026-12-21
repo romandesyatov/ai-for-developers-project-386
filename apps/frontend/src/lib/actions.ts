@@ -28,10 +28,11 @@ export const createMeetingTypeAction = async (
   formData: FormData,
 ): Promise<AdminActionState> => {
   const name = String(formData.get('name') ?? '');
+  const description = String(formData.get('description') ?? '');
   const durationMinutes = Number(formData.get('durationMinutes') ?? '');
 
   try {
-    await createMeetingType({ name, durationMinutes });
+    await createMeetingType({ name, description, durationMinutes });
     revalidateSchedule();
     return { status: 'success' };
   } catch (error) {

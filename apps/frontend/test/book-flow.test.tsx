@@ -24,7 +24,12 @@ vi.mock('next/navigation', () => ({
 const formValues = (formData: FormData): Record<string, string> =>
   Object.fromEntries(formData.entries()) as Record<string, string>;
 
-const consultation = { id: 1, name: 'Консультация', durationMinutes: 30 };
+const consultation = {
+  id: 1,
+  name: 'Консультация',
+  description: 'Разберём задачу и наметим план',
+  durationMinutes: 30,
+};
 const horizonDays = buildOwnerHorizonDays('UTC', DateTime.fromISO('2027-01-05T12:00:00.000Z'));
 const baseProps = {
   meetingTypes: [consultation],
@@ -60,20 +65,49 @@ describe('BookFlow', () => {
     Settings.defaultZone = originalDefaultZone;
   });
 
-  it('shows available meeting types with their duration', () => {
+  it('shows available meeting types with their duration and description', () => {
     render(
       <BookFlow
         {...baseProps}
-        meetingTypes={[consultation, { id: 2, name: 'Созвон с командой', durationMinutes: 60 }]}
+        meetingTypes={[
+          consultation,
+          {
+            id: 2,
+            name: 'Созвон с командой',
+            description: 'Синк по текущим задачам',
+            durationMinutes: 60,
+          },
+        ]}
       />,
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'Запись на звонок' })).toBeTruthy();
     const first = screen.getByRole('button', { name: /Консультация/ });
     expect(first.textContent).toContain('30 мин');
+    expect(screen.getByText('Разберём задачу и наметим план')).toBeTruthy();
     const second = screen.getByRole('button', { name: /Созвон с командой/ });
     expect(second.textContent).toContain('60 мин');
+    expect(screen.getByText('Синк по текущим задачам')).toBeTruthy();
     expect(screen.queryByText(/Личный кабинет/i)).toBeNull();
+  });
+
+  it('shows the selected meeting type description on the next step', () => {
+    render(<BookFlow {...baseProps} selectedType={consultation} />);
+
+    expect(screen.getByRole('heading', { level: 2, name: 'Консультация' })).toBeTruthy();
+    expect(screen.getByText('Разберём задачу и наметим план')).toBeTruthy();
+  });
+
+  it('does not render an empty description block', () => {
+    render(
+      <BookFlow
+        {...baseProps}
+        meetingTypes={[{ id: 2, name: 'Без описания', description: '', durationMinutes: 15 }]}
+      />,
+    );
+
+    expect(screen.getByRole('button', { name: /Без описания/ })).toBeTruthy();
+    expect(screen.queryByText('', { selector: 'p' })).toBeNull();
   });
 
   it('shows an empty state when no available meeting types exist', () => {
