@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.1](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.2.0...v0.2.1) (2026-12-21)
+
+
+### Bug Fixes
+
+* **docker:** expose only frontend port 3000 ([#50](https://github.com/romandesyatov/ai-for-developers-project-386/issues/50)) ([f538f66](https://github.com/romandesyatov/ai-for-developers-project-386/commit/f538f6605403c4fa636877ce6a4a2774b350e048))
+* **docker:** expose only frontend port 3000 ([#50](https://github.com/romandesyatov/ai-for-developers-project-386/issues/50)) ([7d2b3e0](https://github.com/romandesyatov/ai-for-developers-project-386/commit/7d2b3e0f796c0b5a96627e718ccfcf9a58756fb3))
+* **docker:** remove VOLUME from Dockerfile ([#47](https://github.com/romandesyatov/ai-for-developers-project-386/issues/47)) ([7b8291f](https://github.com/romandesyatov/ai-for-developers-project-386/commit/7b8291f10c160759d1d98aeb443ed8e5b382a645))
+* **docker:** remove VOLUME from Dockerfile ([#47](https://github.com/romandesyatov/ai-for-developers-project-386/issues/47)) ([72b49bb](https://github.com/romandesyatov/ai-for-developers-project-386/commit/72b49bb9508c4e0d629ff8e6ee0e33d5b538c7f3))
+* separate frontend PORT from internal API_PORT in start script ([#52](https://github.com/romandesyatov/ai-for-developers-project-386/issues/52)) ([eb288d3](https://github.com/romandesyatov/ai-for-developers-project-386/commit/eb288d3ef203f81321639d552b548d2669f36d87))
+* развести внешний PORT фронтенда и внутренний порт API ([#52](https://github.com/romandesyatov/ai-for-developers-project-386/issues/52)) ([8645db5](https://github.com/romandesyatov/ai-for-developers-project-386/commit/8645db511ad676680a9cd006bc5f4bdef1b5a64d))
+
 ## [0.2.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.1.0...v0.2.0) (2026-12-21)
 
 
