@@ -10,7 +10,10 @@
 
 ## Демо
 
-Публичный инстанс на Railway: https://ai-for-developers-project-386-production-d12f9de9.up.railway.app/
+Публичный развернутый инстанс на Railway: https://ai-for-developers-project-386-production-d12f9de9.up.railway.app/,
+либо разверни собственный инстанс используя railway и репозиторий проекта https://github.com/romandesyatov/ai-for-developers-project-386 
+
+Смотри детали в docs/RAILWAY_MCP.md
 
 > Деплой на Railway выполняется вручную через телефон с VPN: сервисы Railway недоступны напрямую.
 
@@ -135,6 +138,10 @@ SQLite-база хранится в `/app/data/calendar.sqlite` (`DATABASE_PATH`
   ```
 
 Если переменная не задана ни при сборке, ни при запуске, используется локальный адрес по умолчанию `http://localhost:3001` (подходит при публикации порта `3001` на локальной машине). В локальной разработке и при `npm start` сервер Next.js также читает `NEXT_PUBLIC_API_URL` из окружения процесса.
+
+### MCP Railway (опционально)
+
+Для подключения ИИ-агента к Railway есть безопасные шаблоны без ключей: `opencode.example.jsonc` (OpenCode V2) и `.mcp.json.example` (Claude Code). Оба используют официальный Remote MCP `https://mcp.railway.com` с OAuth-авторизацией через браузер; секреты хранятся в клиенте вне репозитория. Короткая инструкция, вариант для Cursor и правила безопасности — в [docs/RAILWAY_MCP.md](docs/RAILWAY_MCP.md).
 
 ## Проверки
 
