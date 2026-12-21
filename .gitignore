@@ -9,4 +9,7 @@ build/
 .env.*
 !.env.example
 data/
+test-results/
+playwright-report/
+playwright/.cache/
 npm-debug.log*

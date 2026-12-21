@@ -18,9 +18,10 @@
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present && node --test scripts/start-config.test.mjs",
+    "test:e2e": "npm run build && npm run test:e2e --workspace=apps/frontend",
     "api:generate": "node scripts/api-generate.mjs",
     "api:check": "node scripts/api-check.mjs",
-    "check": "npm run api:check && npm run lint && npm run typecheck && npm test"
+    "check": "npm run api:check && npm run lint && npm run typecheck && npm test && npm run test:e2e"
   },
   "devDependencies": {
     "@typespec/compiler": "1.19.0",
