@@ -23,6 +23,12 @@ main {
   padding: 0 1rem;
 }
 
+.app-version {
+  margin: 0 0 1rem;
+  font-size: 0.75rem;
+  color: #6e7781;
+}
+
 .mode-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));

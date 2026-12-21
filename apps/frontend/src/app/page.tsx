@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { getAppVersion } from '@/lib/app-version';
 
 const modes = [
   {
@@ -19,6 +20,7 @@ export default function HomePage() {
   return (
     <section>
       <h1>Календарь звонков</h1>
+      <p className="app-version">{getAppVersion()}</p>
       <p>Выберите режим: управление расписанием или запись на звонок.</p>
       <div className="mode-cards">
         {modes.map(({ href, title, description, cta }) => (
