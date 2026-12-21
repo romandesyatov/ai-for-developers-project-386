@@ -22,9 +22,13 @@ vi.mock('next/link', () => ({
 
 describe('HomePage', () => {
   it('renders prominent links to booking and schedule management', () => {
-    render(<HomePage />);
+    const { container } = render(<HomePage />);
 
     expect(screen.getByRole('heading', { level: 1, name: 'Календарь звонков' })).toBeTruthy();
+
+    const version = container.querySelector('p.app-version');
+    expect(version).not.toBeNull();
+    expect(version?.textContent).toMatch(/^v\d+\.\d+\.\d+/);
 
     const bookingLink = screen.getByRole('link', { name: 'Записаться на звонок' });
     expect(bookingLink.getAttribute('href')).toBe('/book');
