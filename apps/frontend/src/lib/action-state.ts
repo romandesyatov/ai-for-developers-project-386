@@ -1,9 +1,16 @@
-import type { Booking } from './api';
+import type { Booking, CreatedSlot } from './api';
 
 export type AdminActionState =
   { status: 'idle' } | { status: 'success' } | { status: 'error'; message: string };
 
 export const initialAdminActionState: AdminActionState = { status: 'idle' };
+
+export type CreateSlotActionState =
+  | { status: 'idle' }
+  | { status: 'success'; slot: CreatedSlot }
+  | { status: 'error'; message: string };
+
+export const initialCreateSlotActionState: CreateSlotActionState = { status: 'idle' };
 
 export type BookingActionState =
   | { status: 'idle' }

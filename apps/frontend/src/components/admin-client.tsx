@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { initialAdminActionState } from '@/lib/action-state';
+import { initialAdminActionState, initialCreateSlotActionState } from '@/lib/action-state';
 import {
   createMeetingTypeAction,
   createSlotAction,
@@ -61,7 +61,10 @@ export const AdminClient = ({
     createMeetingTypeAction,
     initialAdminActionState,
   );
-  const [slotState, slotFormAction] = useActionState(createSlotAction, initialAdminActionState);
+  const [slotState, slotFormAction] = useActionState(
+    createSlotAction,
+    initialCreateSlotActionState,
+  );
   const [slotMeetingTypeId, setSlotMeetingTypeId] = useState('');
   const [dayInput, setDayInput] = useState(selectedDay ?? '');
   const [prevSelectedDay, setPrevSelectedDay] = useState(selectedDay);
@@ -76,6 +79,12 @@ export const AdminClient = ({
   )
     ? slotMeetingTypeId
     : '';
+
+  const createdSlotTypeName =
+    slotState.status === 'success'
+      ? (meetingTypes.find((meetingType) => meetingType.id === slotState.slot.meetingTypeId)
+          ?.name ?? 'Тип встречи')
+      : null;
 
   const handleDayChange = (value: string) => {
     setDayInput(value);
@@ -152,7 +161,12 @@ export const AdminClient = ({
         <button type="submit">Создать слот</button>
         {slotState.status === 'error' ? <p role="alert">{slotState.message}</p> : null}
       </form>
-      {slotState.status === 'success' ? <p>Слот создан.</p> : null}
+      {slotState.status === 'success' ? (
+        <p role="status">
+          Слот создан: {formatOwnerDateTime(slotState.slot.startUtc, ownerTimeZone)} —{' '}
+          {createdSlotTypeName}.
+        </p>
+      ) : null}
       <section aria-labelledby="owner-day-heading">
         <h2 id="owner-day-heading">Расписание на день</h2>
         <div>

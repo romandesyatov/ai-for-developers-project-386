@@ -116,7 +116,10 @@ describe('AdminClient', () => {
   });
 
   it('creates a slot through the server action and shows the refreshed day schedule', async () => {
-    actions.createSlotAction.mockResolvedValue({ status: 'success' });
+    actions.createSlotAction.mockResolvedValue({
+      status: 'success',
+      slot: { id: 10, meetingTypeId: 1, startUtc: '2027-01-05T15:17:00.000Z' },
+    });
     const meetingTypes = [{ id: 1, name: 'Консультация', durationMinutes: 45 }];
     const { rerender } = render(<AdminClient {...baseProps} meetingTypes={meetingTypes} />);
 
@@ -134,7 +137,7 @@ describe('AdminClient', () => {
       date: '2027-01-05',
       time: '10:17',
     });
-    expect(await screen.findByText('Слот создан.')).toBeTruthy();
+    expect(await screen.findByText('Слот создан: 05.01.2027, 10:17 — Консультация.')).toBeTruthy();
 
     rerender(
       <AdminClient
