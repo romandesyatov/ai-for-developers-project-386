@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-21)
+
+
+### Features
+
+* **frontend:** show app version on home page ([#63](https://github.com/romandesyatov/ai-for-developers-project-386/issues/63)) ([2560870](https://github.com/romandesyatov/ai-for-developers-project-386/commit/2560870946b11580e61c17e041dfad877f682440))
+* **frontend:** show app version on home page ([#63](https://github.com/romandesyatov/ai-for-developers-project-386/issues/63)) ([8e5c773](https://github.com/romandesyatov/ai-for-developers-project-386/commit/8e5c77304da7f0216305a504be5008bb9a8fb825))
+
 ## [0.3.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.2.1...v0.3.0) (2026-12-21)
 
 
