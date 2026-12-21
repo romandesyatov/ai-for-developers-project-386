@@ -136,6 +136,18 @@ npm run check      # все проверки одной командой
 
 `npm run check` — единая команда: она выполняется локально и в GitHub Actions (`.github/workflows/check.yml`) на каждый push. Workflow `hexlet-check.yml` используется Хекслетом и не изменяется.
 
+## Релизы
+
+Релизы автоматизированы через [release-please](https://github.com/googleapis/release-please) (`.github/workflows/release-please.yml`, конфигурация — `release-please-config.json` и `.release-please-manifest.json`). Версия определяется по [Conventional Commits](https://www.conventionalcommits.org/):
+
+- `fix:` — patch-версия;
+- `feat:` — minor-версия;
+- `feat!:` / `fix!:` или `BREAKING CHANGE:` — major-версия.
+
+После push в `main` release-please обновляет Release PR с изменениями в `CHANGELOG.md`, версией в корневом `package.json` и `package-lock.json`. Мерж Release PR создаёт тег `vX.Y.Z` и GitHub Release. Коммиты `docs:`, `chore:`, `refactor:`, `test:`, `ci:` в CHANGELOG не попадают и сами по себе релиз не запускают.
+
+Для запуска `check.yml` на Release PR и тегах добавьте секрет `RELEASE_PLEASE_TOKEN` (fine-grained PAT с правами `contents`, `issues`, `pull-requests` — write): если он задан, workflow использует его вместо `GITHUB_TOKEN`. В настройках репозитория (Settings → Actions → General) также должно быть включено «Allow GitHub Actions to create and approve pull requests».
+
 ---
 
 <details>
