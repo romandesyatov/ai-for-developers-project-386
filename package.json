@@ -17,7 +17,7 @@
     "start": "node scripts/start.mjs",
     "lint": "npm run lint --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && node --test scripts/start-config.test.mjs",
     "check": "npm run lint && npm run typecheck && npm test"
   },
   "devDependencies": {

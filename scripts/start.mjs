@@ -4,12 +4,24 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { resolveStartConfig } from './start-config.mjs';
+
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const backendDir = join(rootDir, 'apps', 'backend');
 const frontendDir = join(rootDir, 'apps', 'frontend');
 const backendEntry = join(backendDir, 'dist', 'index.js');
 const frontendBuildId = join(frontendDir, '.next', 'BUILD_ID');
-const frontendPort = '3000';
+
+let startConfig;
+
+try {
+  startConfig = resolveStartConfig(process.env);
+} catch (error) {
+  console.error(`[start] ${error instanceof Error ? error.message : String(error)}`);
+  process.exit(1);
+}
+
+const { frontendPort, frontendEnv, backendEnv } = startConfig;
 
 if (!existsSync(backendEntry)) {
   console.error('[start] Сборка бекенда не найдена. Сначала выполните: npm run build');
@@ -54,10 +66,10 @@ const shutdown = (code, signal = 'SIGTERM') => {
   forceKillTimer.unref();
 };
 
-const start = (name, args, cwd) => {
+const start = (name, args, cwd, env) => {
   const child = spawn(process.execPath, args, {
     cwd,
-    env: process.env,
+    env,
     stdio: 'inherit',
   });
 
@@ -86,9 +98,10 @@ const start = (name, args, cwd) => {
 process.on('SIGINT', () => shutdown(0, 'SIGTERM'));
 process.on('SIGTERM', () => shutdown(0, 'SIGTERM'));
 
-start('backend', [backendEntry], backendDir);
+start('backend', [backendEntry], backendDir, backendEnv);
 start(
   'frontend',
-  [nextBin, 'start', '--port', frontendPort, '--hostname', '0.0.0.0'],
+  [nextBin, 'start', '--port', String(frontendPort), '--hostname', '0.0.0.0'],
   frontendDir,
+  frontendEnv,
 );

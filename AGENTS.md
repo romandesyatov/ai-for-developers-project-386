@@ -28,6 +28,7 @@ High-signal context for this repo. Verify against `package.json` / workflows bef
 ## Env / config
 
 - Backend (`apps/backend/src/config.ts`): `HOST` (default `127.0.0.1`), `PORT` (3001), `DATABASE_PATH` (`data/calendar.sqlite`), `OWNER_TIMEZONE` (`America/New_York`), `WORKING_HOURS_START` (`09:00`), `WORKING_HOURS_END` (`18:00`).
+- Production supervisor (`scripts/start.mjs` + `scripts/start-config.mjs`): `PORT` is the external frontend port (default 3000); `API_PORT` is the internal backend port (default 3001) passed to the backend as `PORT`. The frontend receives `NEXT_PUBLIC_API_URL=http://localhost:<API_PORT>` unless explicitly set. Resolved ports must differ; unit tests live in `scripts/start-config.test.mjs` and run from the root `npm test`.
 - Frontend (`apps/frontend/src/lib/api-url.ts`): `NEXT_PUBLIC_API_URL` (default `http://localhost:3001`), normalized by `getApiUrl()`. It is read on the server from `process.env` at request time (runtime env wins), with the build-time value baked via `next.config.ts` `env` as fallback; the browser never reads it and there is no window config script. `apps/frontend/src/lib/schedule.ts` also reads `OWNER_TIMEZONE` (`America/New_York` default) on the server for the guest horizon and owner-timezone display. `.env*` is gitignored except `.env.example` (none committed).
 
 ## Workflow / commits
