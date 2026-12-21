@@ -49,6 +49,5 @@ RUN mkdir -p /app/data && chown -R node:node /app/data /app/apps/frontend/.next
 
 USER node
 EXPOSE 3000 3001
-VOLUME ["/app/data"]
 
 CMD ["node", "scripts/start.mjs"]
