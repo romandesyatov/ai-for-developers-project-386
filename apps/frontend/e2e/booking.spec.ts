@@ -39,6 +39,8 @@ test('guest books a slot and the owner sees the booking', async ({ page }) => {
     await expect(
       page.getByRole('heading', { level: 1, name: 'Управление расписанием' }),
     ).toBeVisible();
+    await expect(page.locator('#slot-time-zone')).toHaveText(`(${ownerZone})`);
+    await expect(page.getByText(`Часовой пояс: ${ownerZone}`)).toHaveCount(2);
 
     await page.getByLabel('Название').fill(MEETING_TYPE_NAME);
     await page.getByLabel('Описание').fill(MEETING_TYPE_DESCRIPTION);
@@ -91,18 +93,22 @@ test('guest books a slot and the owner sees the booking', async ({ page }) => {
       .locator('button')
       .filter({ has: page.locator(`time[datetime="${slotStartUtc}"]`) });
     await expect(slotButton).toHaveText(guestTime);
+    await expect(page.locator('li').filter({ has: slotButton })).toContainText(`(${browserZone})`);
     await slotButton.click();
 
     await expect(
       page.getByRole('heading', { level: 3, name: 'Подтверждение записи' }),
     ).toBeVisible();
+    await expect(page.locator('p').filter({ hasText: 'Выбрано время:' })).toContainText(
+      `${guestTime} (${browserZone})`,
+    );
     await page.getByLabel('Ваше имя').fill(GUEST_NAME);
     await page.getByRole('button', { name: 'Подтвердить запись' }).click();
 
     const confirmation = page.getByRole('status');
     await expect(confirmation).toContainText('Запись подтверждена');
     await expect(confirmation).toContainText(
-      `Вы записались на «${MEETING_TYPE_NAME}» на ${guestDateTime}. Имя гостя: ${GUEST_NAME}.`,
+      `Вы записались на «${MEETING_TYPE_NAME}» на ${guestDateTime} (${browserZone}). Имя гостя: ${GUEST_NAME}.`,
     );
   });
 

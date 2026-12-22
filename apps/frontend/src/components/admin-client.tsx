@@ -159,9 +159,12 @@ export const AdminClient = ({
           <label htmlFor="slot-date">Дата</label>
           <input id="slot-date" name="date" type="date" />
         </div>
-        <div>
+        <div className="field-row">
           <label htmlFor="slot-time">Время</label>
-          <input id="slot-time" name="time" type="time" />
+          <input id="slot-time" name="time" type="time" aria-describedby="slot-time-zone" />
+          <span id="slot-time-zone" className="field-hint">
+            ({ownerTimeZone})
+          </span>
         </div>
         <button type="submit">Создать слот</button>
         {slotState.status === 'error' ? <p role="alert">{slotState.message}</p> : null}
@@ -174,6 +177,7 @@ export const AdminClient = ({
       ) : null}
       <section aria-labelledby="owner-day-heading">
         <h2 id="owner-day-heading">Расписание на день</h2>
+        <p>Часовой пояс: {ownerTimeZone}</p>
         <div>
           <label htmlFor="schedule-day">День</label>
           <input
@@ -240,6 +244,7 @@ export const AdminClient = ({
       </section>
       <section aria-labelledby="bookings-heading">
         <h2 id="bookings-heading">Записи гостей</h2>
+        <p>Часовой пояс: {ownerTimeZone}</p>
         {bookings.length === 0 ? (
           <p>Записей пока нет.</p>
         ) : (

@@ -153,7 +153,9 @@ describe('BookFlow', () => {
 
     const first = screen.getByRole('button', { name: '15:00' });
     expect(first.querySelector('time')?.getAttribute('datetime')).toBe(slot.startUtc);
+    expect(first.nextElementSibling?.textContent).toBe('(UTC)');
     expect(screen.getByRole('button', { name: '16:30' })).toBeTruthy();
+    expect(screen.getAllByText('(UTC)')).toHaveLength(2);
   });
 
   it('shows an empty state when the selected day has no free slots', () => {
@@ -207,7 +209,7 @@ describe('BookFlow', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '15:00' }));
     expect(screen.getByRole('heading', { level: 3, name: 'Подтверждение записи' })).toBeTruthy();
-    expect(screen.getByText('Выбрано время:')).toBeTruthy();
+    expect(screen.getByText(/Выбрано время:/).textContent).toBe('Выбрано время: 15:00 (UTC)');
 
     fireEvent.change(screen.getByLabelText('Ваше имя'), { target: { value: 'Иван' } });
     fireEvent.click(screen.getByRole('button', { name: 'Подтвердить запись' }));
@@ -226,7 +228,7 @@ describe('BookFlow', () => {
     const confirmation = await screen.findByRole('status');
     expect(confirmation.textContent).toContain('Запись подтверждена');
     expect(confirmation.textContent).toContain(
-      'Вы записались на «Консультация» на 6 января 2027, 02:30. Имя гостя: Иван.',
+      'Вы записались на «Консультация» на 6 января 2027, 02:30 (UTC). Имя гостя: Иван.',
     );
     expect(screen.queryByRole('button', { name: '15:00' })).toBeNull();
   });

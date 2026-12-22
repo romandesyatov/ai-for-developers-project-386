@@ -85,7 +85,7 @@ export const BookFlow = ({
       ? `Вы записались на «${state.meetingTypeName}» на ${formatBrowserDateTime(
           state.slotStartUtc,
           browserTimeZone,
-        )}. Имя гостя: ${state.booking.guestName}.`
+        )} (${browserTimeZone}). Имя гостя: ${state.booking.guestName}.`
       : null;
 
   return (
@@ -153,7 +153,7 @@ export const BookFlow = ({
               ) : (
                 <ul>
                   {availableSlots.map((slot) => (
-                    <li key={slot.id}>
+                    <li key={slot.id} className="slot-option">
                       <button
                         type="button"
                         aria-pressed={selectedSlot?.id === slot.id}
@@ -161,6 +161,9 @@ export const BookFlow = ({
                       >
                         <time dateTime={slot.startUtc}>{formatTime(slot.startUtc)}</time>
                       </button>
+                      {browserTimeZone !== null ? (
+                        <span className="field-hint">({browserTimeZone})</span>
+                      ) : null}
                     </li>
                   ))}
                 </ul>
@@ -176,6 +179,7 @@ export const BookFlow = ({
                     <time dateTime={selectedSlot.startUtc}>
                       {formatTime(selectedSlot.startUtc)}
                     </time>
+                    {browserTimeZone !== null ? ` (${browserTimeZone})` : null}
                   </p>
                   <div>
                     <label htmlFor="guest-name">Ваше имя</label>
