@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.5.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.4.0...v0.5.0) (2026-12-22)
+
+
+### Features
+
+* **frontend:** refresh interface styling ([#75](https://github.com/romandesyatov/ai-for-developers-project-386/issues/75)) ([c6ae17e](https://github.com/romandesyatov/ai-for-developers-project-386/commit/c6ae17e8f64456b8b9b9da836a5fe5deb183191e))
+* **frontend:** refresh interface styling ([#75](https://github.com/romandesyatov/ai-for-developers-project-386/issues/75)) ([cd3e656](https://github.com/romandesyatov/ai-for-developers-project-386/commit/cd3e6568e61651427bd3d941237b5bdc15e64dfa))
+* **frontend:** show owner and guest timezones ([#72](https://github.com/romandesyatov/ai-for-developers-project-386/issues/72)) ([88d6176](https://github.com/romandesyatov/ai-for-developers-project-386/commit/88d6176a8e1b1212ccd83e3303f8bf2293ba97b5))
+* **frontend:** show owner and guest timezones ([#72](https://github.com/romandesyatov/ai-for-developers-project-386/issues/72)) ([c779d7b](https://github.com/romandesyatov/ai-for-developers-project-386/commit/c779d7bdba471a9a74182d6c36273ac3fba5362e))
+
 ## [0.4.0](https://github.com/romandesyatov/ai-for-developers-project-386/compare/v0.3.0...v0.4.0) (2026-12-21)
 
 
