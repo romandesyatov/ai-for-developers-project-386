@@ -22,14 +22,33 @@ interface AdminClientProps {
   nowMs: number;
 }
 
+const getGuestInitials = (name: string): string => {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+
+  if (parts.length === 0) {
+    return '?';
+  }
+
+  return parts
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join('');
+};
+
 const DeleteMeetingTypeForm = ({ id }: { id: number }) => {
   const [state, formAction] = useActionState(deleteMeetingTypeAction, initialAdminActionState);
 
   return (
-    <form action={formAction}>
+    <form action={formAction} className="inline-form">
       <input type="hidden" name="id" value={id} />
-      <button type="submit">Удалить</button>
-      {state.status === 'error' ? <span role="alert">{state.message}</span> : null}
+      <button type="submit" className="btn btn--danger-ghost">
+        Удалить
+      </button>
+      {state.status === 'error' ? (
+        <span role="alert" className="inline-form__error">
+          {state.message}
+        </span>
+      ) : null}
     </form>
   );
 };
@@ -38,12 +57,20 @@ const DeleteSlotForm = ({ slotId, timeLabel }: { slotId: number; timeLabel: stri
   const [state, formAction] = useActionState(deleteSlotAction, initialAdminActionState);
 
   return (
-    <form action={formAction}>
+    <form action={formAction} className="inline-form">
       <input type="hidden" name="slotId" value={slotId} />
-      <button type="submit" aria-label={`Удалить слот в ${timeLabel}`}>
+      <button
+        type="submit"
+        className="btn btn--danger-ghost"
+        aria-label={`Удалить слот в ${timeLabel}`}
+      >
         Удалить
       </button>
-      {state.status === 'error' ? <span role="alert">{state.message}</span> : null}
+      {state.status === 'error' ? (
+        <span role="alert" className="inline-form__error">
+          {state.message}
+        </span>
+      ) : null}
     </form>
   );
 };
@@ -104,162 +131,248 @@ export const AdminClient = ({
   };
 
   return (
-    <section>
-      <h1>Управление расписанием</h1>
-      <form action={typeFormAction} noValidate>
-        <h2>Новый тип встречи</h2>
-        <div>
-          <label htmlFor="meeting-type-name">Название</label>
-          <input id="meeting-type-name" name="name" />
-        </div>
-        <div>
-          <label htmlFor="meeting-type-description">Описание</label>
-          <textarea id="meeting-type-description" name="description" maxLength={500} />
-        </div>
-        <div>
-          <label htmlFor="meeting-type-duration">Длительность, минут</label>
-          <input id="meeting-type-duration" name="durationMinutes" type="number" />
-        </div>
-        <button type="submit">Создать тип встречи</button>
-        {typeState.status === 'error' ? <p role="alert">{typeState.message}</p> : null}
-      </form>
-      <h2>Типы встреч</h2>
-      {meetingTypes.length === 0 ? (
-        <p>Типы встреч ещё не созданы.</p>
-      ) : (
-        <ul>
-          {meetingTypes.map((meetingType) => (
-            <li key={meetingType.id}>
-              {meetingType.name} — {meetingType.durationMinutes} мин{' '}
-              {meetingType.description !== '' ? <p>{meetingType.description}</p> : null}
-              <DeleteMeetingTypeForm id={meetingType.id} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <form action={slotFormAction} noValidate>
-        <h2>Новый слот</h2>
-        <div>
-          <label htmlFor="slot-meeting-type">Тип встречи</label>
-          <select
-            id="slot-meeting-type"
-            name="meetingTypeId"
-            value={selectedSlotTypeId}
-            onChange={(event) => setSlotMeetingTypeId(event.target.value)}
-          >
-            <option value="">Выберите тип встречи</option>
-            {meetingTypes.map((meetingType) => (
-              <option key={meetingType.id} value={meetingType.id}>
-                {meetingType.name} — {meetingType.durationMinutes} мин
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="slot-date">Дата</label>
-          <input id="slot-date" name="date" type="date" />
-        </div>
-        <div className="field-row">
-          <label htmlFor="slot-time">Время</label>
-          <input id="slot-time" name="time" type="time" aria-describedby="slot-time-zone" />
-          <span id="slot-time-zone" className="field-hint">
-            ({ownerTimeZone})
-          </span>
-        </div>
-        <button type="submit">Создать слот</button>
-        {slotState.status === 'error' ? <p role="alert">{slotState.message}</p> : null}
-      </form>
+    <section className="container page">
+      <div className="page-head">
+        <h1>Управление расписанием</h1>
+        <p className="page-subtitle">Создавайте типы встреч и слоты, следите за записями.</p>
+      </div>
+
+      <div className="admin-grid">
+        <form action={typeFormAction} noValidate className="card form-stack">
+          <h2>Новый тип встречи</h2>
+          <div className="field">
+            <label htmlFor="meeting-type-name">Название</label>
+            <input id="meeting-type-name" name="name" placeholder="Например, Консультация" />
+          </div>
+          <div className="field">
+            <label htmlFor="meeting-type-description">Описание</label>
+            <textarea
+              id="meeting-type-description"
+              name="description"
+              maxLength={500}
+              placeholder="Коротко о встрече"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="meeting-type-duration">Длительность, минут</label>
+            <input
+              id="meeting-type-duration"
+              name="durationMinutes"
+              type="number"
+              placeholder="30"
+            />
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="btn btn--primary">
+              Создать тип встречи
+            </button>
+          </div>
+          {typeState.status === 'error' ? (
+            <p role="alert" className="callout callout--error">
+              {typeState.message}
+            </p>
+          ) : null}
+        </form>
+
+        <form action={slotFormAction} noValidate className="card form-stack">
+          <h2>Новый слот</h2>
+          <div className="field">
+            <label htmlFor="slot-meeting-type">Тип встречи</label>
+            <select
+              id="slot-meeting-type"
+              name="meetingTypeId"
+              value={selectedSlotTypeId}
+              onChange={(event) => setSlotMeetingTypeId(event.target.value)}
+            >
+              <option value="">Выберите тип встречи</option>
+              {meetingTypes.map((meetingType) => (
+                <option key={meetingType.id} value={meetingType.id}>
+                  {meetingType.name} — {meetingType.durationMinutes} мин
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="form-row">
+            <div className="field">
+              <label htmlFor="slot-date">Дата</label>
+              <input id="slot-date" name="date" type="date" />
+            </div>
+            <div className="field">
+              <div className="field-label-row">
+                <label htmlFor="slot-time">Время</label>
+                <span id="slot-time-zone" className="field-hint">
+                  ({ownerTimeZone})
+                </span>
+              </div>
+              <input id="slot-time" name="time" type="time" aria-describedby="slot-time-zone" />
+            </div>
+          </div>
+          <div className="form-actions">
+            <button type="submit" className="btn btn--primary">
+              Создать слот
+            </button>
+          </div>
+          {slotState.status === 'error' ? (
+            <p role="alert" className="callout callout--error">
+              {slotState.message}
+            </p>
+          ) : null}
+        </form>
+      </div>
+
       {slotState.status === 'success' ? (
-        <p role="status">
+        <p role="status" className="callout callout--success">
           Слот создан: {formatOwnerDateTime(slotState.slot.startUtc, ownerTimeZone)} —{' '}
           {createdSlotTypeName}.
         </p>
       ) : null}
-      <section aria-labelledby="owner-day-heading">
-        <h2 id="owner-day-heading">Расписание на день</h2>
-        <p>Часовой пояс: {ownerTimeZone}</p>
-        <div>
-          <label htmlFor="schedule-day">День</label>
-          <input
-            id="schedule-day"
-            name="scheduleDay"
-            type="date"
-            value={dayInput}
-            onChange={(event) => handleDayChange(event.target.value)}
-          />
+
+      <section className="card types-card" aria-labelledby="meeting-types-heading">
+        <div className="card-head">
+          <div>
+            <h2 id="meeting-types-heading">Типы встреч</h2>
+            <p className="card-sub">Доступны для записи гостям</p>
+          </div>
         </div>
-        {selectedDay === null ? (
-          <p>Выберите день, чтобы посмотреть расписание.</p>
-        ) : daySlots.length === 0 ? (
-          <p>На этот день слотов нет.</p>
+        {meetingTypes.length === 0 ? (
+          <p className="empty-state">Типы встреч ещё не созданы.</p>
         ) : (
-          <ul className="slots" aria-label="Слоты дня">
-            {daySlots.map((slot) => {
-              const slotState = getSlotState(slot.startUtc, slot.durationMinutes, nowMs);
-              const classNames = ['slot'];
-              const timeLabel = formatOwnerTime(slot.startUtc, ownerTimeZone);
-
-              if (slotState === 'past') {
-                classNames.push('slot--past');
-              }
-
-              if (slotState === 'current') {
-                classNames.push('slot--current');
-              }
-
-              if (slot.booked && slotState !== 'past') {
-                classNames.push('slot--booked');
-              }
-
-              return (
-                <li
-                  key={slot.id}
-                  className={classNames.join(' ')}
-                  data-slot-state={slotState}
-                  data-booked={slot.booked ? 'true' : 'false'}
-                >
-                  <time dateTime={slot.startUtc}>{timeLabel}</time>
-                  <span>
-                    {slot.meetingTypeName} — {slot.durationMinutes} мин
-                  </span>
-                  {slotState === 'past' ? (
-                    <span className="slot__state">Прошедший</span>
-                  ) : slotState === 'current' ? (
-                    <span className="slot__state">Текущий</span>
-                  ) : !slot.booked ? (
-                    <span className="slot__state">Свободный</span>
+          <ul className="list">
+            {meetingTypes.map((meetingType) => (
+              <li key={meetingType.id} className="type-row">
+                <span className="type-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
+                    <circle cx="9" cy="9" r="7" stroke="currentColor" strokeWidth="1.6" />
+                    <path
+                      d="M9 5.2v4l2.6 1.6"
+                      stroke="currentColor"
+                      strokeWidth="1.6"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <div className="type-main">
+                  <div className="type-title">
+                    {meetingType.name} — {meetingType.durationMinutes} мин
+                  </div>
+                  {meetingType.description !== '' ? (
+                    <div className="type-desc">{meetingType.description}</div>
                   ) : null}
-                  {slot.booked ? (
-                    <span className="slot__booking">
-                      Занят{slot.guestName ? `: ${slot.guestName}` : ''}
-                    </span>
-                  ) : (
-                    <DeleteSlotForm slotId={slot.id} timeLabel={timeLabel} />
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-      <section aria-labelledby="bookings-heading">
-        <h2 id="bookings-heading">Записи гостей</h2>
-        <p>Часовой пояс: {ownerTimeZone}</p>
-        {bookings.length === 0 ? (
-          <p>Записей пока нет.</p>
-        ) : (
-          <ul aria-label="Все записи">
-            {bookings.map((booking) => (
-              <li key={booking.id}>
-                {booking.guestName} — {booking.meetingTypeName} —{' '}
-                <time dateTime={booking.startUtc}>
-                  {formatOwnerDateTime(booking.startUtc, ownerTimeZone)}
-                </time>
+                </div>
+                <DeleteMeetingTypeForm id={meetingType.id} />
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      <div className="admin-bottom">
+        <section className="card" aria-labelledby="owner-day-heading">
+          <div className="card-head">
+            <div>
+              <h2 id="owner-day-heading">Расписание на день</h2>
+              <p className="card-sub">Часовой пояс: {ownerTimeZone}</p>
+            </div>
+          </div>
+          <div className="field">
+            <label htmlFor="schedule-day">День</label>
+            <input
+              id="schedule-day"
+              name="scheduleDay"
+              type="date"
+              value={dayInput}
+              onChange={(event) => handleDayChange(event.target.value)}
+            />
+          </div>
+          {selectedDay === null ? (
+            <p className="empty-state">Выберите день, чтобы посмотреть расписание.</p>
+          ) : daySlots.length === 0 ? (
+            <p className="empty-state">На этот день слотов нет.</p>
+          ) : (
+            <ul className="slots" aria-label="Слоты дня">
+              {daySlots.map((slot) => {
+                const slotState = getSlotState(slot.startUtc, slot.durationMinutes, nowMs);
+                const classNames = ['slot'];
+                const timeLabel = formatOwnerTime(slot.startUtc, ownerTimeZone);
+
+                if (slotState === 'past') {
+                  classNames.push('slot--past');
+                }
+
+                if (slotState === 'current') {
+                  classNames.push('slot--current');
+                }
+
+                if (slot.booked && slotState !== 'past') {
+                  classNames.push('slot--booked');
+                }
+
+                return (
+                  <li
+                    key={slot.id}
+                    className={classNames.join(' ')}
+                    data-slot-state={slotState}
+                    data-booked={slot.booked ? 'true' : 'false'}
+                  >
+                    <time className="slot__time" dateTime={slot.startUtc}>
+                      {timeLabel}
+                    </time>
+                    <div className="slot__info">
+                      <span className="slot__title">
+                        {slot.meetingTypeName} — {slot.durationMinutes} мин
+                      </span>
+                    </div>
+                    {slotState === 'past' ? (
+                      <span className="slot__state badge badge--past">Прошедший</span>
+                    ) : slotState === 'current' ? (
+                      <span className="slot__state badge badge--current">Текущий</span>
+                    ) : !slot.booked ? (
+                      <span className="slot__state badge badge--free">Свободный</span>
+                    ) : null}
+                    {slot.booked ? (
+                      <span className="slot__booking badge badge--booked">
+                        Занят{slot.guestName ? `: ${slot.guestName}` : ''}
+                      </span>
+                    ) : (
+                      <DeleteSlotForm slotId={slot.id} timeLabel={timeLabel} />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="card" aria-labelledby="bookings-heading">
+          <div className="card-head">
+            <div>
+              <h2 id="bookings-heading">Записи гостей</h2>
+              <p className="card-sub">Часовой пояс: {ownerTimeZone}</p>
+            </div>
+          </div>
+          {bookings.length === 0 ? (
+            <p className="empty-state">Записей пока нет.</p>
+          ) : (
+            <ul className="bookings-list" aria-label="Все записи">
+              {bookings.map((booking) => (
+                <li key={booking.id} className="booking-row">
+                  <span className="avatar" aria-hidden="true">
+                    {getGuestInitials(booking.guestName)}
+                  </span>
+                  <span className="booking-name">{booking.guestName}</span>
+                  <span className="booking-sep"> — </span>
+                  <span className="booking-type">{booking.meetingTypeName}</span>
+                  <span className="booking-sep"> — </span>
+                  <time className="booking-time" dateTime={booking.startUtc}>
+                    {formatOwnerDateTime(booking.startUtc, ownerTimeZone)}
+                  </time>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
     </section>
   );
 };
