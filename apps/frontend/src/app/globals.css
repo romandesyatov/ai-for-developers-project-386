@@ -71,6 +71,23 @@ main {
   color: var(--accent-color);
 }
 
+.field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.field-hint {
+  color: #6e7781;
+}
+
+.slot-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
 .slots {
   display: grid;
   gap: 0.5rem;

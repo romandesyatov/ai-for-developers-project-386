@@ -87,6 +87,18 @@ describe('AdminClient', () => {
     expect(screen.getByText('Типы встреч ещё не созданы.')).toBeTruthy();
   });
 
+  it('shows the owner timezone next to the time field and under both block headings', () => {
+    render(<AdminClient {...baseProps} />);
+
+    const timeInput = screen.getByLabelText('Время');
+    const describedBy = timeInput.getAttribute('aria-describedby');
+    expect(describedBy).toBe('slot-time-zone');
+    expect(document.getElementById(describedBy as string)?.textContent).toBe('(America/New_York)');
+    expect(screen.getAllByText('Часовой пояс: America/New_York')).toHaveLength(2);
+    expect(screen.getByText('Выберите день, чтобы посмотреть расписание.')).toBeTruthy();
+    expect(screen.getByText('Записей пока нет.')).toBeTruthy();
+  });
+
   it('submits a new meeting type to the server action and shows the refreshed list', async () => {
     actions.createMeetingTypeAction.mockResolvedValue({ status: 'success' });
     const { rerender } = render(<AdminClient {...baseProps} />);
