@@ -30,9 +30,11 @@ export default async function BookPage({ searchParams }: BookPageProps) {
 
   if (loadError !== null) {
     return (
-      <section>
+      <section className="container page page--narrow">
         <h1>Запись на звонок</h1>
-        <p role="alert">{loadError}</p>
+        <p role="alert" className="callout callout--error">
+          {loadError}
+        </p>
       </section>
     );
   }

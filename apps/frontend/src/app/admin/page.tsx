@@ -39,9 +39,11 @@ export default async function AdminPage({ searchParams }: AdminPageProps) {
 
   if (loadError !== null) {
     return (
-      <section>
+      <section className="container page">
         <h1>Управление расписанием</h1>
-        <p role="alert">{loadError}</p>
+        <p role="alert" className="callout callout--error">
+          {loadError}
+        </p>
       </section>
     );
   }
