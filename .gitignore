@@ -8,6 +8,13 @@ build/
 .env
 .env.*
 !.env.example
+# Локальные конфиги MCP (могут содержать секреты)
+opencode.json
+opencode.jsonc
+.opencode/opencode.json
+.opencode/opencode.jsonc
+.mcp.json
+.cursor/mcp.json
 data/
 test-results/
 playwright-report/
